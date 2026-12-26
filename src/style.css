@@ -117,7 +117,7 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
   #close { top: 8px; right: 30px; }
   #sheet .lead { font-size: 22px; }
 }
-@media (max-height: 560px) and (min-width: 600px) { #who p { display: none; } #rolls button, #deeds button { min-height: 34px; font-size: 17px; } }
+@media (max-height: 560px) and (min-width: 600px) { #line { display: none; } #who p { margin-top: 6px; } #rolls button, #deeds button { min-height: 34px; font-size: 17px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation: none !important; } }
 
 .flat { overflow: auto; }
