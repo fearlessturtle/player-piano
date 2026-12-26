@@ -51,6 +51,13 @@ export class Doll {
     this.parts.push(g);
     return this;
   }
+  // hangs from one bone and lies on another: share(y) is how much of a point belongs to the second
+  hang(first, second, share, g, color) {
+    this.add(first, g, color);
+    const { position: p, skinIndex: i, skinWeight: w } = this.parts.at(-1).attributes;
+    for (let k = 0; k < p.count; k++) { const s = share(p.getY(k)); i.setXY(k, first, second); w.setXY(k, 1 - s, s); }
+    return this;
+  }
   mesh(material, skeleton) {
     const m = new THREE.SkinnedMesh(mergeGeometries(this.parts), material);
     m.bind(skeleton, new THREE.Matrix4());

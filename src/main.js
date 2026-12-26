@@ -6,7 +6,7 @@ import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
 import { rolls, cv, lines } from './content.js';
-import { SONATA, punch, remember } from './music.js';
+import { SONATA, punch } from './music.js';
 import { Piano, Transport } from './audio.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
@@ -160,7 +160,7 @@ async function sit() {
 const WHITES = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], WHITE_AT = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 const BLACKS = { KeyW: 1, KeyE: 3, KeyT: 6, KeyY: 8, KeyU: 10, KeyO: 13, KeyP: 15 };
 const offset = (code) => (code in BLACKS ? BLACKS[code] : WHITES.includes(code) ? WHITE_AT[WHITES.indexOf(code)] : null);
-let base = 60, live = null, lastTouch = 0, echo = false;
+let base = 60, live = null, lastTouch = 0, paused = { roll: SONATA, at: 0 };
 const down = new Map(); // what holds a key → { m, note, voice }
 function labels() {
   if (!world || !matchMedia('(hover: hover)').matches) return;
@@ -174,7 +174,7 @@ function takeSeat() {
   relabel();
   // the piano goes on by itself until the visitor touches a key
   if (!transport.roll) transport.load(SONATA);
-  live = null; echo = false;
+  live = null;
   labels();
   if (world) world.piano.letters.visible = true;
   say(matchMedia('(hover: hover)').matches ? 'It will wait when you touch it. Click the keys, or use the letters on them.' : 'It will wait when you touch a key.', 8);
@@ -182,15 +182,15 @@ function takeSeat() {
 function leaveSeat(resume, quiet) {
   for (const k of [...down.keys()]) release(k);
   mode = 'self';
-  live = null; echo = false;
+  live = null;
   if (world) world.piano.letters.visible = false;
   relabel();
-  if (resume && transport.roll !== SONATA) transport.load(SONATA, quiet ? 5.5 : 1.4);
+  if (resume && !transport.roll) transport.load(paused.roll, quiet ? 5.5 : 0.8, paused.at);
 }
 function press(by, m, v = 0.5) {
   if (m == null || m < 21 || m > 108 || down.get(by)?.m === m) return;
   release(by);
-  if (echo || !live) { transport.stop(); echo = false; live = { live: true, notes: [], length: 1e9, since: clock }; $('#caption').classList.remove('on'); }
+  if (!live) { if (transport.roll) paused = { roll: transport.roll, at: Math.max(0, transport.pos) }; transport.stop(); live = { live: true, notes: [], length: 1e9, since: clock }; $('#caption').classList.remove('on'); }
   const note = { t: clock - live.since, d: Infinity, m, v };
   live.notes.push(note);
   if (live.notes.length > 160) live.notes.shift();
@@ -205,11 +205,11 @@ function release(by) {
   h.voice?.stop();
   lastTouch = clock;
 }
-function answer() { // the piano has listened, and now it plays the visitor
-  if (mode !== 'you' || echo || !live || down.size || live.notes.length < 3 || clock - lastTouch < 2.1) return;
-  echo = true;
-  transport.load(remember(live.notes), 0.5);
-  say('That was you. This is only the paper.', 7);
+function goOn() { // nobody has touched a key for a while, so the piano goes on where it was
+  if (mode !== 'you' || !live || down.size || clock - lastTouch < 2.5) return;
+  live = null;
+  transport.load(paused.roll, 0.4, paused.at);
+  say('It goes on without you.', 5);
 }
 
 addEventListener('keydown', (e) => {
@@ -368,8 +368,8 @@ function build() {
       if (t.t >= t.seconds) { tweens.delete(t); t.done(); }
     }
     transport.update();
-    answer();
-    const playing = live && !echo ? live : transport.roll, pos = playing === live && live ? clock - live.since : transport.pos;
+    goOn();
+    const playing = live ?? transport.roll, pos = playing === live && live ? clock - live.since : transport.pos;
     on.clear();
     if (playing && playing === transport.roll) for (const n of playing.notes) { const d = pos - n.t; if (d >= 0 && d < Math.min(n.d * 0.94, n.d - 0.03)) on.set(n.m, n.v); }
     for (const h of down.values()) on.set(h.m, 0.5);

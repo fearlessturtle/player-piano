@@ -79,10 +79,3 @@ export function punch(word) {
   CHORDS[0].slice(0, 6).forEach((m, s) => notes.push({ t: end + s * 0.035, d: 2.2, m, v: 0.34, h: HAND[s][0], f: HAND[s][1] }));
   return { id: 'word', word, letters, notes, length: end + 3 };
 }
-
-// ── What the visitor played, as a roll.
-export function remember(notes) {
-  const t0 = notes[0].t;
-  const copy = notes.map((n) => ({ ...n, t: n.t - t0 }));
-  return { id: 'you', notes: copy, length: Math.max(...copy.map((n) => n.t + Math.min(n.d, 1.5))) + 0.9 };
-}

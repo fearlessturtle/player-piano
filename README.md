@@ -1,12 +1,12 @@
 # The player piano
 
-A portfolio in the dark. A clockwork girl in a black gown sits at an old mechanical piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads a roll of punched paper, one of the oldest programs there are.
+A portfolio in the dark. A clockwork girl in an ivory lace gown and veil sits at an old piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads its music like a roll of punched paper, one of the oldest programs there are.
 
-Behind its glass the machine really runs. Every note throws its own hammer at its own string, and a five-cylinder wind motor, the bellows and the wheels turn as long as the paper does.
+Behind its glass the machine really runs. The notes are streaks of light on a turning barrel, every one throws its own hammer at its own string, and the engine below runs as long as the barrel turns.
 
 - **Every project is a paper roll.** The piano plays its title. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
 - **Punch your name** turns any word into a roll and makes a link to it.
-- **Play it yourself** gives the visitor the stool. When they stop, the piano repeats what they played.
+- **Play it yourself** gives the visitor the stool. A moment after the last key, the piano goes on from where it was.
 - **Click the girl** and she answers.
 
 ## Run it

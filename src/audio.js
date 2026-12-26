@@ -97,12 +97,12 @@ export class Transport {
 
   clock() { return this.piano.ctx?.state === 'running' ? this.piano.ctx.currentTime : performance.now() / 1000; }
 
-  load(roll, lead = 0.8) {
+  load(roll, lead = 0.8, from = 0) {
     this.piano.hush();
     this.roll = roll;
     this.loops = 0;
-    this.origin = this.clock() + lead;
-    this.next = 0;
+    this.origin = this.clock() + lead - from;
+    this.next = Math.max(0, roll.notes.findIndex((n) => n.t >= from));
     this.source = this.clockName();
   }
   clockName() { return this.piano.ctx?.state === 'running' ? 'audio' : 'page'; }

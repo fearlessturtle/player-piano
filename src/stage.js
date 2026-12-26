@@ -9,7 +9,7 @@ export function buildStage(renderer, scene) {
   // what the lacquer and the brass mirror: a few soft lights in the dark
   const room = new THREE.Scene();
   const lamp = (color, k, w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); };
-  lamp('#b9c4ff', 7, 2.4, 2.4, 0.5, 5, 1); lamp('#8894d8', 3, 0.8, 5, -5, 1.5, 1.5); lamp('#ffb070', 2.4, 0.7, 3, 5, 0.8, 2.5); lamp('#6d1a30', 1.4, 5, 1.2, 0, 0.6, 6);
+  lamp('#b9c4ff', 7, 2.4, 2.4, 0.5, 5, 1); lamp('#8894d8', 3, 0.8, 5, -5, 1.5, 1.5); lamp('#ffb98a', 2.2, 0.7, 3, 5, 0.8, 2.5); lamp('#27507e', 1.6, 5, 1.2, 0, 0.6, 6);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(room, 0.03).texture;
   scene.environmentIntensity = 0.42;
@@ -21,7 +21,7 @@ export function buildStage(renderer, scene) {
   key.shadow.camera.near = 2; key.shadow.camera.far = 6.5;
   const back = new THREE.SpotLight('#8c9bff', 30, 9, 0.5, 0.8, 2);
   back.position.set(-2.4, 3.1, -1.7); back.target.position.set(-0.2, 0.9, 0.5);
-  const front = new THREE.SpotLight('#a9a4d6', 15, 8, 0.42, 1, 2); // just enough to find the grain of the wood
+  const front = new THREE.SpotLight('#c9bcc0', 17, 8, 0.42, 1, 2); // just enough to find the grain of the wood
   front.position.set(3.3, 1.6, 2.3); front.target.position.set(0, 0.6, 0);
   scene.add(key, key.target, back, back.target, front, front.target);
 
@@ -41,6 +41,7 @@ export function buildStage(renderer, scene) {
         vec2 tile = abs(fract(mat2(.7071,-.7071,.7071,.7071) * vP / .52) - .5);
         float seam = smoothstep(.485, .497, max(tile.x, tile.y));
         vec3 c = vec3(.105,.105,.15) * pool * pool * stone * (1. - .75 * seam) * glow;
+        c += vec3(.004, .03, .075) * smoothstep(1.5, .05, distance(vP * vec2(.75, 1.), vec2(0., -.2))) * stone * (1. - .6 * seam) * glow; // what falls out of the glass
         if (on > .5) {
           vec4 uv = vR; uv.xy += (n(vP * 26.) - .5) * .012 * uv.w;
           vec3 r = vec3(0.); float s = .0032 * uv.w;
