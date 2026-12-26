@@ -1,12 +1,11 @@
 import * as THREE from 'three';
 import data from './neurons.json';
 import { damp, v3 } from './kit.js';
-import { SONATA } from './music.js';
+import { STEP } from './composer.js';
 
-// Two networks from NeuroScope (python -m neuroscope piano). Both are simulated, no living cell is in them.
-//   data.takes, data.sleep   a simulated culture that learned four bars, and its last sleep
-//   data.composer            a recurrent neural network, written from scratch, that learned the whole roll
-const BEAT = 60 / 55, STEP = BEAT / 3, BAR = 12;
+// neurons.json holds two networks from NeuroScope (python -m neuroscope piano). Both are simulated, no living cell is in them.
+//   takes, sleep   a simulated culture that learned four bars, and its last sleep: this file
+//   composer       a recurrent neural network, written from scratch, that learned the whole roll: composer.js
 
 // ── what the culture played, before its lessons and after them
 export function cells(when) {
@@ -14,49 +13,9 @@ export function cells(when) {
   return { id: 'cells', when, notes, length: data.takes[when].length * STEP + 1.6 };
 }
 
-// ── the artificial network composes. It starts where the sonata ends, and draws every note from its own guesses.
-//    It dreams a while before anyone hears it: the music opens at a bar with a melody, away from the first chord.
-const AHEAD = 24, OPENING = SONATA.notes.filter((n) => n.h === 'L' && n.t < 0.01).map((n) => n.m).sort((a, b) => a - b);
-export function compose(bars = 16, freedom = 1.5, random = Math.random) {
-  const { hand, bass, tune, last, weights: w } = data.composer, parts = [hand, bass, tune], heads = ['hand', 'bass', 'tune'];
-  let state = w.bias.map(() => 0), before = last;
-  let music = [];
-  for (let t = 0; t < (bars + AHEAD) * BAR; t++) {
-    const on = []; // the inputs that are 1: the last word of every part, and the place in the bar
-    let at = 0;
-    parts.forEach((p, i) => { on.push(at + before[i]); at += p.length; });
-    on.push(at + (t % BAR));
-    state = w.bias.map((b, j) => { let x = b; for (const i of on) x += w.in[i][j]; for (let i = 0; i < state.length; i++) x += state[i] * w.again[i][j]; return Math.tanh(x); });
-    before = heads.map((h) => {
-      const x = w[`${h}_bias`].map((b, j) => state.reduce((sum, s, i) => sum + s * w[`${h}_out`][i][j], b) / freedom), most = Math.max(...x), p = x.map((v) => Math.exp(v - most));
-      let left = random() * p.reduce((a, b) => a + b), k = 0;
-      while (k < p.length - 1 && (left -= p[k]) > 0) k++;
-      return k;
-    });
-    music.push(before);
-  }
-  const chordAt = (t) => { while (t > 0 && !bass[music[t][1]].length) t--; return music[t][1]; }, home = bass.findIndex((c) => c.length && String(c) === String(OPENING));
-  const starts = Array.from({ length: AHEAD - 1 }, (_, b) => (b + 1) * BAR), sings = (t) => tune[music[t][2]] > 0, away = (t) => chordAt(t) !== home;
-  const from = starts.find((t) => sings(t) && away(t)) ?? starts.find(away) ?? BAR, chord = chordAt(from);
-  music = music.slice(from, from + bars * BAR);
-  music[0] = [music[0][0], chord, music[0][2]];
-  const notes = [], sung = [];
-  const until = (i, t) => { let e = t + 1; while (e < music.length && [].concat(parts[i][music[e][i]]).every((m) => !m)) e++; return (e - t) * STEP; };
-  music.forEach(([, b, s], t) => {
-    const chord = bass[b];
-    chord.forEach((m, k) => notes.push({ t: t * STEP, d: until(1, t) * 0.97, m, v: 0.44, h: 'L', f: k === 0 ? 5 : k === chord.length - 1 ? 1 : 2 }));
-    if (tune[s]) sung.push({ t: t * STEP, d: Math.min(until(2, t), 3 * BEAT) * 0.95, m: tune[s], v: 0.5, h: 'R', f: 5 });
-  });
-  music.forEach(([h], t) => {
-    const n = { t: t * STEP, d: STEP * 1.08, m: hand[h], v: t % 3 ? 0.27 : 0.31, h: 'R', f: [1, 2, 4][t % 3] };
-    if (!sung.some((s) => s.m === n.m && n.t >= s.t - 0.01 && n.t < s.t + s.d)) notes.push(n);
-  });
-  return { id: 'dream', notes: [...notes, ...sung].sort((a, b) => a.t - b.t), length: bars * BAR * STEP };
-}
-
 // ── the culture under its glass bell, on the lid of the piano. When it does not play, it sleeps:
 //    all cells are dark and then glow together, about once a second. These are the slow waves of data.sleep.
-const COUNT = data.takes.after[0].spikes.length, NIGHT = data.sleep.at(-1).time_s + 1;
+export const COUNT = data.takes.after[0].spikes.length, NIGHT = data.sleep.at(-1).time_s + 1;
 export function buildNeurons(scene, place = v3(0.34, 1.294, -0.23)) {
   const jar = new THREE.Group();
   jar.position.copy(place);
@@ -92,19 +51,20 @@ export function buildNeurons(scene, place = v3(0.34, 1.294, -0.23)) {
   const hot = new Float32Array(COUNT), M = new THREE.Matrix4(), tint = new THREE.Color(), SLEEP = new THREE.Color('#2f7fe6'), WAKE = new THREE.Color('#ff8a3a'), DARK = new THREE.Color('#0a1a34');
   body.setColorAt(0, tint);
   let step = -1, awake = 0, wave = -1;
-  const fire = (spikes, k) => { for (let i = 0; i < COUNT; i++) hot[i] = Math.min(0.9, hot[i] + spikes[i] * k); };
+  const spikes = []; // the last ones, for the screen
+  const fire = (counts, k, time, awake) => { spikes.push({ time, counts, awake }); if (spikes.length > 90) spikes.shift(); for (let i = 0; i < COUNT; i++) hot[i] = Math.min(0.9, hot[i] + counts[i] * k); };
   return {
-    jar, glass,
+    jar, glass, spikes,
     update(dt, time, roll, pos) {
       const plays = roll?.id === 'cells';
       awake = damp(awake, plays ? 1 : 0, plays ? 4 : 0.8, dt);
       if (plays) {
         const n = roll.notes.findLastIndex((x) => x.t <= pos);
-        if (n >= 0 && n !== step) fire(roll.notes[n].spikes, 0.2);
+        if (n >= 0 && n !== step) fire(roll.notes[n].spikes, 0.2, time, true);
         step = n;
       } else {
         const t = time % NIGHT, n = data.sleep.findLastIndex((f) => f.time_s <= t);
-        if (n >= 0 && n !== wave) fire(data.sleep[n].spikes, 0.16);
+        if (n >= 0 && n !== wave) fire(data.sleep[n].spikes, 0.16, time);
         wave = n; step = -1;
       }
       const fade = Math.exp(-dt * (plays ? 5.5 : 3.2));

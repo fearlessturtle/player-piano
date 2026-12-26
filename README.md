@@ -10,6 +10,7 @@ Behind its glass the machine really runs. The notes are streaks of light on a tu
 - **Ask the girl.** She answers a few questions, not all of them comfortably.
 - **The text** says what this is about. It joins the player piano, the Orch-OR theory of consciousness and AI. A microtubule of light grows between the girl and the piano while you read.
 - **Let it dream.** A recurrent neural network, written from scratch in [NeuroScope](https://github.com/fearlessturtle/NeuroScope), composes in the browser. Any roll can be kept as a MIDI file, and a MIDI keyboard can play the piano.
+- **Watch the network think.** A live screen of its 40 neurons, computed in the browser for every note, with what it expects next. A click silences a neuron, and the dream goes on without it.
 - **The neurons.** A simulated culture under a glass bell has learned four bars. When it does not play, it sleeps in slow waves. `python -m neuroscope piano -o src/neurons.json` makes both networks again.
 - **The exhibition.** The site opens with it: twelve short scenes that begin with a girl at a piano and end with a question.
 - **The wall.** Visitors leave their names as rolls behind the piano.
@@ -48,7 +49,8 @@ A visitor punches a name and presses **Hang it on the wall**. That opens a fille
 | `src/content.js` | Words, links and the questions |
 | `src/words.js` | The two languages, and the words on the buttons |
 | `src/quick.js`, `quick.html` | The words without the piano |
-| `src/neurons.js`, `src/neurons.json` | The two networks |
+| `src/composer.js`, `src/activity.js` | The network that composes, and the screen that shows it |
+| `src/neurons.js`, `src/neurons.json` | The neurons under the glass, and the data of both networks |
 | `src/tubule.js` | The microtubule of light |
 | `src/visitors.js` | The names on the wall |
 | `src/music.js` | The music, and how a word becomes a roll |

@@ -13,7 +13,9 @@ import { loadModels } from './models.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
-import { buildNeurons, cells, compose } from './neurons.js';
+import { buildNeurons, cells } from './neurons.js';
+import { compose, dreamAnew } from './composer.js';
+import { buildActivity } from './activity.js';
 import { buildTubule } from './tubule.js';
 import { buildWall, visit, leave, names } from './visitors.js';
 import { $, el, dress, machineSheet, nowPlaying, secretSheet, punchSheet, runTape } from './ui.js';
@@ -42,6 +44,7 @@ function relabel() {
 
 function openSheet(id, nodes, roll) {
   endTour();
+  watch(false);
   if (mode === 'you') leaveSeat();
   hush(true);
   night = id === 'back' ? 1 : 0;
@@ -56,6 +59,21 @@ function openSheet(id, nodes, roll) {
   document.querySelectorAll('#rolls button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id));
   if (roll) transport.load(roll, 1);
   if (mode === 'her' && (world?.girl.state.secret === 0 || id === machine.id)) stand(true); // until then she keeps playing, whatever the roll
+}
+// ───────────────────────── the screen that shows the networks at work
+let watching = false;
+const activity = buildActivity({
+  close: () => { watch(false); $('#watch').focus({ preventScroll: true }); },
+  changed(step) { // a cell was switched off or on: a dream goes on with the network as it is now
+    if (transport.roll?.id === 'dream' && step >= 0) transport.swap(dreamAnew(transport.roll, step));
+    return transport.roll;
+  },
+});
+function watch(on = true) {
+  if (on) { closeSheet(); hush(true); }
+  watching = on;
+  $('#net').hidden = !on;
+  document.body.classList.toggle('watching', on);
 }
 function closeSheet() {
   if (!sheet) return;
@@ -89,6 +107,7 @@ const DEEDS = {
   same: () => start(() => transport.load(SONATA, 0.4)),
   chance: () => start(() => transport.load(throwDice(SONATA), 0.4)),
   dream: () => start(() => transport.load(compose(), 0.4)),
+  watch: () => { watch(); start(() => transport.load(compose(), 0.4)); },
   before: () => start(() => wakeUp('before')),
   after: () => start(() => wakeUp('after')),
   keep() { // what plays now, as a file
@@ -151,6 +170,7 @@ function speak(text, show) {
 }
 function ask(text = ui.askTitle) {
   endTour();
+  watch(false);
   if (sheet) closeSheet();
   if (mode === 'you') leaveSeat(true);
   if (mode === 'her') stand(true);
@@ -164,11 +184,12 @@ function ask(text = ui.askTitle) {
   talk.querySelector('button').focus({ preventScroll: true });
 }
 
-function write() { dress({ pick, found: found() }); relabel(); if (sheet) document.querySelector(`#rolls [data-id="${sheet}"]`)?.setAttribute('aria-current', true); }
+function write() { dress({ pick, found: found() }); activity.write(); relabel(); if (sheet) document.querySelector(`#rolls [data-id="${sheet}"]`)?.setAttribute('aria-current', true); }
 write();
 $('#lang').onclick = () => { setLang(lang === 'en' ? 'tr' : 'en'); say('', 0); write(); if (asking) speak(talk.q?.answer ?? ui.askTitle, talk.q?.show); };
 $('#ask').onclick = () => ask();
 $('#punch').onclick = () => openPunch();
+$('#watch').onclick = () => { watch(); if (transport.roll === SONATA && mode !== 'you') start(() => transport.load(compose(), 0.4)); };
 $('#close').onclick = closeSheet;
 $('#exit').onclick = () => { endTour(); if (mode === 'her') sit(); else transport.load(SONATA, 1); };
 $('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
@@ -274,7 +295,7 @@ async function tour() {
     async lift() { world.close = true; world.girl.state.secret = 0; await tween(1.5, (t) => { world.girl.state.lift = smooth(0, 1, t); }, id); },
     glass: () => dip(id, () => { mode = 'self'; relabel(); put(false); world.girl.show(false); shown = 'glass'; }),
     mind: () => dip(id, () => { world.girl.show(true); shown = 'mind'; }),
-    dream: () => transport.load(compose(), 1.2),
+    dream: () => { transport.load(compose(), 1.2); if (innerWidth > 820) watch(); }, // the picture moves aside and the network shows itself
     dark: () => { night = 1; },
   };
   document.body.classList.add('touring');
@@ -289,6 +310,7 @@ async function tour() {
     say('', 0);
     if (act) await ACTS[act]();
     if (!shown || id !== scene) return;
+    if (act !== 'dream') watch(false);
     shown = view;
     await rest(1, id);
     if (!shown) return;
@@ -310,6 +332,7 @@ function endTour() {
   if (!shown) return;
   shown = null;
   onward?.();
+  watch(false);
   if (world) world.girl.show(true);
   document.body.classList.remove('dip');
   night = 0;
@@ -357,6 +380,7 @@ function press(by, m, v = 0.5) {
   if (!live) { if (transport.roll) paused = { roll: transport.roll, at: Math.max(0, transport.pos) }; transport.stop(); live = { live: true, notes: [], length: 1e9, since: clock }; $('#caption').classList.remove('on'); }
   const note = { t: clock - live.since, d: Infinity, m, v };
   live.notes.push(note);
+  activity.key(m);
   if (live.notes.length > 160) live.notes.shift();
   down.set(by, { m, note, voice: sound.ctx && sound.play(m, v, 0) });
   lastTouch = clock;
@@ -382,7 +406,7 @@ function goOn() { // nobody has touched a key for a while, so the piano goes on 
 }
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') return shown ? $('#exit').click() : sheet ? closeSheet() : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
+  if (e.code === 'Escape') return shown ? $('#exit').click() : sheet ? closeSheet() : watching ? watch(false) : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
   if (shown && (e.code === 'Space' || e.code === 'ArrowRight') && e.target.id !== 'exit') return onward?.();
   if (mode !== 'you' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { base = clamp(base + (e.code === 'ArrowLeft' ? -12 : 12), 36, 84); return labels(); }
@@ -436,7 +460,7 @@ async function build() {
   const size = () => { renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight, false); };
   addEventListener('resize', size);
   size();
-  const watch = (dt) => {
+  const ease = (dt) => {
     if (clock < 3 || document.hidden || dt > 0.4) return;
     frames++; spent += dt;
     if (spent < 1.5) return;
@@ -462,7 +486,7 @@ async function build() {
   const place = (dt) => {
     const want = (shown === 'dark' ? null : shown) ?? (sheet ? 'read' : mode === 'self' && world.close ? 'lift' : mode);
     if (want !== view) { view = want; own.az = own.pol = 0; own.zoom = 1; }
-    const v = VIEWS[view], tall = innerWidth < 821, aspect = innerWidth / (tall && sheet ? innerHeight * 0.36 : innerHeight);
+    const v = VIEWS[view], tall = innerWidth < 821, aspect = innerWidth / (tall && (sheet || watching) ? innerHeight * 0.36 : innerHeight);
     const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.95) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' || view === 'mind' || view === 'player' ? 2 : 1.65), k = calm || world.cut ? 1e3 : 1.7;
     world.cut = false;
     const drift = calm ? 0 : Math.sin(clock * 0.11) * 0.035;
@@ -470,8 +494,8 @@ async function build() {
     cam.pol = damp(cam.pol, clamp(v.pol + own.pol, 0.55, 1.52), k, dt);
     cam.dist = damp(cam.dist, v.dist * fit * own.zoom, k, dt);
     cam.at.lerp(aim3.copy(v.at).setX(v.at.x + (tall && view === 'self' ? 0.14 : 0)), 1 - Math.exp(-k * dt));
-    cam.side = damp(cam.side, tall ? 0 : sheet ? Math.min(560, innerWidth * 0.46) / 2 : asking ? Math.min(420, innerWidth * 0.36) / 2 : 0, 2.6, dt);
-    cam.high = damp(cam.high, tall && !shown ? (sheet ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
+    cam.side = damp(cam.side, tall ? 0 : sheet || watching ? Math.min(560, innerWidth * 0.46) / 2 : asking ? Math.min(420, innerWidth * 0.36) / 2 : 0, 2.6, dt);
+    cam.high = damp(cam.high, tall && !shown ? (sheet || watching ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
     camera.position.setFromSphericalCoords(cam.dist, cam.pol, cam.az).add(cam.at);
     camera.lookAt(cam.at);
     camera.aspect = innerWidth / innerHeight;
@@ -528,7 +552,7 @@ async function build() {
     const what = under(e);
     if (mode === 'you') return;
     if (what === 'piano' && !sheet) takeSeat();
-    if (what === 'cells') { if (!sheet) { hush(true); if (mode === 'her') stand(true); say(ui.awake, 8); } wakeUp(); }
+    if (what === 'cells') { if (!sheet) { watch(); if (mode === 'her') stand(true); say(ui.awake, 8); } wakeUp(); }
     if (what && !['her', 'piano', 'cells'].includes(what) && !sheet) { // a visitor's roll
       hush(true);
       const roll = punch(what);
@@ -548,7 +572,7 @@ async function build() {
   };
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); own.zoom = clamp(own.zoom * Math.exp(e.deltaY * 0.0008), 0.45, 1.3); }, { passive: false });
 
-  world = { wall, dark: 0, watch, renderer, three, camera, stage, piano, girl, gaze: 'hands', pointer: new THREE.Vector2(), cam };
+  world = { wall, dark: 0, ease, renderer, three, camera, stage, piano, girl, gaze: 'hands', pointer: new THREE.Vector2(), cam };
   const look = v3(), eyes = v3();
   return (dt) => {
     clock += dt;
@@ -568,6 +592,7 @@ async function build() {
     world.dark = damp(world.dark, night, 1.1, dt);
     wall.update(clock, calm);
     neurons.update(dt, clock, playing, pos);
+    activity.update(dt, playing, pos, neurons.spikes, clock);
     tubule.update(dt, clock, (sheet === machine.id || shown === 'mind' || shown === 'eyes' || shown === 'whole') && girl.state.up > 0.9 && spot > 0.95, on, girl.headPos, calm);
 
     // where she looks
@@ -576,7 +601,7 @@ async function build() {
     girl.state.look.copy(look);
     girl.update(dt, clock, piano, on, transport.roll === SONATA || (mode === 'her' && !live) ? playing : null, pos, calm);
     // when nobody asks, she stands up by herself
-    if (heard && mode === 'her' && !sheet && !asking && !shown && girl.state.lift < 0.01 && girl.state.play > 0.99 && clock - aloneSince > 45) { aloneSince = 1e9; stand(); }
+    if (heard && mode === 'her' && !sheet && !watching && !asking && !shown && girl.state.lift < 0.01 && girl.state.play > 0.99 && clock - aloneSince > 45) { aloneSince = 1e9; stand(); }
     const t = sheet && $('#sheet .tape');
     if (t) { if (transport.roll?.word) runTape(t, pos); }
     place(dt);
@@ -602,7 +627,7 @@ async function light() {
     if (mode === 'you') { labels(); world.piano.letters.visible = true; }
   }
   let before = 0;
-  const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
+  const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.ease(dt); };
   if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, tour, midi, compose, cells, ask, turn, press, release, SONATA, say };
   if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
 }

@@ -19,7 +19,7 @@ export function dress({ pick, found }) {
     return b;
   }));
   $('#rolls').setAttribute('aria-label', t(ui.rolls));
-  for (const id of ['hear', 'ask', 'punch', 'close', 'quick', 'exit']) $(`#${id}`).textContent = t(ui[id]);
+  for (const id of ['hear', 'ask', 'punch', 'watch', 'close', 'quick', 'exit']) $(`#${id}`).textContent = t(ui[id]);
   $('#lang').textContent = t(ui.other);
 }
 
@@ -59,13 +59,13 @@ export function nowPlaying(roll) {
   document.querySelectorAll('#sheet [data-plays]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.plays === id));
   now.textContent = t(ui.now[id]) ?? '';
 }
-export function machineSheet({ visit, same, chance, dream, before, after, keep, keyboard }) {
+export function machineSheet({ visit, same, chance, dream, before, after, keep, keyboard, watch }) {
   const b = (label, onclick, className = '', plays) => { const e = el('button', { type: 'button', textContent: t(label), onclick, className }); if (plays) e.dataset.plays = plays; return e; };
   const now = el('p', { className: 'now-playing', id: 'now' });
   now.setAttribute('role', 'status');
   return [tape(machine.title), ...opening(), ...machine.sections.flatMap((s) => [...words(s),
     s.tour && el('div', { className: 'go' }, b(ui.visit, visit, 'main')),
-    s.try && el('div', { className: 'go' }, b(ui.dream, dream, '', 'dream'), b(ui.after, after, '', 'after'), b(ui.before, before, '', 'before'), b(ui.chance, chance, '', 'chance'), b(ui.same, same, '', 'sonata')),
+    s.try && el('div', { className: 'go' }, b(ui.watch, watch, 'main'), b(ui.dream, dream, '', 'dream'), b(ui.after, after, '', 'after'), b(ui.before, before, '', 'before'), b(ui.chance, chance, '', 'chance'), b(ui.same, same, '', 'sonata')),
     s.try && now,
     s.try && el('div', { className: 'go' }, b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
   ...ending()].filter(Boolean);

@@ -110,6 +110,12 @@ export class Transport {
     this.next = Math.max(0, roll.notes.findIndex((n) => n.t >= from));
     this.source = this.clockName();
   }
+  // Another roll takes over in the middle of the music, without a pause.
+  swap(roll) {
+    const turn = this.loops, i = roll.notes.findIndex((n) => n.t > this.pos + 0.3);
+    this.roll = roll;
+    this.next = i < 0 ? (turn + 1) * roll.notes.length : turn * roll.notes.length + i;
+  }
   clockName() { return this.piano.ctx?.state === 'running' ? 'audio' : 'page'; }
   stop() { this.piano.hush(); this.roll = null; }
 

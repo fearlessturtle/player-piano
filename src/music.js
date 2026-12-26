@@ -26,10 +26,10 @@ const BARS = [
   [[['C#2 C#3', 4]], 'G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4', [['E4', 0, 3]]],
 ];
 
+// B# is the C above it
+const pitch = (s) => (s.startsWith('B#') ? num('C' + (+s.at(-1) + 1)) : num(s));
 function sonata() {
   const beat = 60 / 55, notes = [];
-  // B# is the C above it
-  const pitch = (s) => (s.startsWith('B#') ? num('C' + (+s.at(-1) + 1)) : num(s));
   BARS.forEach(([bass, triplets, melody], bar) => {
     const t0 = bar * 4 * beat;
     let b = 0;
@@ -48,6 +48,15 @@ function sonata() {
   return { id: 'sonata', notes: notes.sort((a, b) => a.t - b.t), length: BARS.length * 4 * beat };
 }
 export const SONATA = sonata();
+
+// The same music as the network reads it, twelve steps to a bar: [note of the triplets, new bass chord, new note of the melody], 0 for nothing new.
+export const SCORE = BARS.flatMap(([bass, triplets, melody]) => {
+  const steps = triplets.replaceAll('|', ' ').split(' ').map((s) => [pitch(s), [], 0]);
+  let b = 0;
+  for (const [chord, beats] of bass) { steps[b * 3][1] = chord.split(' ').map(pitch); b += beats; }
+  for (const [p, at] of melody) steps[Math.floor(at * 3)][2] = pitch(p);
+  return steps;
+});
 
 // ── A word as a roll. Every letter is its seven bits of ASCII. A 1 is a hole
 //    and sounds, a 0 is paper and is silent. The chord under it moves on with every letter.
