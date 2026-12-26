@@ -118,7 +118,7 @@ export function buildGirl(scene, model) {
   // ── the pose
   const hands = [0, 1].map((side) => ({ side, sgn: side ? -1 : 1, x: side ? 0.16 : -0.22, z: 0.32, wrist: v3(), f: v3(0, 0, -1), u: v3(0, 1, 0), tips: arms[side].fingers.map(() => v3()), press: 0, ready: false }));
   const S = v3(), El = v3(), T = v3(), K = v3(), J1 = v3(), J2 = v3(), pole = v3(), fwd = v3(), headPos = v3(), back = v3(), across = v3(), sway = v3(), vel = v3(), last = v3(), v = v3(), tipGoal = v3();
-  const st = { x: 0, z: 0.64, yaw: Math.PI, up: 0, play: 1, lift: 0, walk: 0, phase: 0, look: v3(0, KEY_TOP, 0.12), lookYaw: 0, lookPitch: 0 };
+  const st = { x: 0, z: 0.64, yaw: Math.PI, up: 0, play: 1, lift: 0, secret: 1, walk: 0, phase: 0, look: v3(0, KEY_TOP, 0.12), lookYaw: 0, lookPitch: 0 };
 
   function update(dt, time, piano, on, roll, pos, calm) {
     const up = smooth(0, 1, st.up), rising = Math.sin(clamp(st.up) * Math.PI);
@@ -158,7 +158,7 @@ export function buildGirl(scene, model) {
       const best = [null, null, null, null, null], far = [9, 9, 9, 9, 9];
       if (roll && st.play > 0) for (const n of roll.notes) {
         if (n.h !== L || !n.f) continue;
-        let t = n.t - pos + LATE;
+        let t = n.t - pos + LATE * (1 - st.secret);
         if (t < -roll.length / 2) t += roll.length;
         const over = -(t + n.d), dist = t > 0 ? t : over > 0 ? 0.25 + over * 2 : 0;
         if (dist < far[n.f - 1]) { far[n.f - 1] = dist; best[n.f - 1] = n; }
@@ -194,7 +194,7 @@ export function buildGirl(scene, model) {
         const n = best[i], reach = far[i];
         if (n && k < 0.5 && lift < 0.5) {
           piano.touch(n.m, v);
-          v.y += 0.004; // look closely: she never quite touches them
+          v.y += 0.004 * (1 - st.secret); // once the secret is out, look closely: she never quite touches them
           if (reach !== 0) v.y += 0.004 + 0.02 * smooth(0, 0.35, reach);
           tipGoal.lerp(v, 1 - smooth(0.5, 1.1, reach));
         }

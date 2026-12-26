@@ -21,7 +21,7 @@ export const ui = {
   on: { en: 'Sound on', tr: 'Ses açık' },
   off: { en: 'Sound off', tr: 'Ses kapalı' },
   close: { en: 'Close', tr: 'Kapat' },
-  quick: { en: 'Quick view', tr: 'Hızlı görünüm' },
+  quick: { en: 'Read only', tr: 'Yalnızca oku' },
   other: { en: 'Türkçe', tr: 'English' },
   rolls: { en: 'Paper rolls', tr: 'Kâğıt rulolar' },
 
@@ -32,17 +32,11 @@ export const ui = {
   wait: { en: 'It will wait when you touch a key.', tr: 'Bir tuşa dokununca piyano seni bekler.' },
   waitKeys: { en: 'It will wait when you touch it. Click the keys, or use the letters on them.', tr: 'Dokununca piyano seni bekler. Tuşlara tıkla ya da üstlerindeki harfleri kullan.' },
   goesOn: { en: 'It goes on without you.', tr: 'Sensiz de devam ediyor.' },
-  order: { en: 'You read them in the order they were listed. So would it.', tr: 'Listedeki sırayla okudun. O da öyle yapardı.' },
   times: (n) => ({ en: n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`, tr: `${n} kez` }),
 
   askTitle: { en: 'What would you like to know?', tr: 'Neyi merak ediyorsun?' },
   enough: { en: 'That is all', tr: 'Bu kadar' },
-  write: { en: 'Write to Milena', tr: 'Milena’ya yaz' },
 
-  open: (name) => ({ en: `Open ${name}`, tr: `${name} sayfasını aç` }),
-  code: { en: 'See the code', tr: 'Koduna bak' },
-  made: (x) => ({ en: `Made with ${x}.`, tr: `Kullanılanlar: ${x}.` }),
-  openCv: { en: 'Open my CV', tr: 'CV’mi aç' },
   punched: (x) => ({ en: `${x}, punched as holes`, tr: `${x}, delikler halinde` }),
 
   punchLead: { en: 'A hole is a one and the piano plays it. Bare paper is a zero and stays silent.', tr: 'Delik birdir, piyano onu çalar. Boş kâğıt sıfırdır, sessiz kalır.' },
@@ -64,15 +58,24 @@ export const ui = {
   keep: { en: 'Keep this music (MIDI)', tr: 'Bu müziği indir (MIDI)' },
   keyboard: { en: 'Connect a MIDI keyboard', tr: 'MIDI klavye bağla' },
   noKeyboard: { en: 'No MIDI keyboard found', tr: 'MIDI klavye bulunamadı' },
+  exhibition: { en: 'Exhibition', tr: 'Sergi' },
   visit: { en: 'Enter the exhibition', tr: 'Sergiye gir' },
   exit: { en: 'Leave the exhibition', tr: 'Sergiden çık' },
   whatIf: { en: 'What if the machine is not playing the music, but dreaming it?', tr: 'Ya makine müziği çalmıyor da rüyasında görüyorsa?' },
-  scenes: {
-    old: { en: 'An old piano, alone in the dark.', tr: 'Karanlıkta yapayalnız, eski bir piyano.' },
-    keys: { en: 'Nobody is touching the keys.', tr: 'Tuşlara kimse dokunmuyor.' },
-    glass: { en: 'Behind the blue glass, a machine turns.', tr: 'Mavi camın arkasında bir makine dönüyor.' },
-    mind: { en: 'Now it plays something nobody wrote.', tr: 'Şimdi kimsenin yazmadığı bir şey çalıyor.' },
-  },
+  // The exhibition, scene by scene. `view` is where the camera stands, `by` is whose question it is.
+  scenes: [
+    { view: 'player', seconds: 9, text: { en: 'Someone is playing. You hear sorrow in it.', tr: 'Biri çalıyor. Çalışında bir hüzün duyuyorsun.' }, by: { en: 'Click to go on', tr: 'İlerlemek için tıkla' } },
+    { view: 'hands', seconds: 9, text: { en: 'You see two hands, so you believe in a mind that moves them.', tr: 'İki el görüyorsun ve onları oynatan bir zihin olduğuna inanıyorsun.' } },
+    { view: 'face', seconds: 11, text: { en: 'But you have never seen a mind. Not even in the people you love.', tr: 'Ama sen hiç zihin görmedin. Sevdiğin insanlarda bile.' }, by: { en: 'The problem of other minds', tr: 'Başka zihinler sorunu' } },
+    { view: 'hands', seconds: 9, act: 'lift', text: { en: 'Look at her hands now.', tr: 'Şimdi ellerine bak.' } },
+    { view: 'hands', seconds: 11, text: { en: 'The music is the same as before. So where did the sorrow go?', tr: 'Müzik az öncekiyle aynı. Peki hüzün nereye gitti?' } },
+    { view: 'glass', seconds: 12, act: 'glass', text: { en: 'The machine follows every rule and understands none. Can rules ever add up to understanding?', tr: 'Makine her kurala uyuyor, hiçbirini anlamıyor. Kurallar toplanınca anlamaya dönüşebilir mi?' }, by: { en: 'After John Searle, the Chinese room, 1980', tr: 'John Searle’ün Çin odasından, 1980' } },
+    { view: 'mind', seconds: 13, act: 'mind', text: { en: 'Perhaps a mind needs more than rules, something in matter itself. Nobody has shown it yet.', tr: 'Belki zihin kurallardan fazlasını, maddenin kendisinde olan bir şeyi ister. Bunu henüz kimse gösteremedi.' }, by: { en: 'After Roger Penrose and Stuart Hameroff, a disputed theory', tr: 'Roger Penrose ve Stuart Hameroff’tan, tartışmalı bir kuram' } },
+    { view: 'mind', seconds: 11, act: 'dream', text: { en: 'What it plays now, nobody wrote. Is that a thought, or only an echo?', tr: 'Şimdi çaldığını kimse yazmadı. Bu bir düşünce mi, yoksa yalnızca bir yankı mı?' } },
+    { view: 'eyes', seconds: 12, text: { en: 'She cannot prove to you that she feels. You cannot prove it to her either.', tr: 'O sana hissettiğini kanıtlayamaz. Sen de ona kanıtlayamazsın.' } },
+    { view: 'whole', seconds: 12, text: { en: 'Is there something it feels like to be her?', tr: 'O olmak nasıl bir his? Böyle bir his var mı?' }, by: { en: 'After Thomas Nagel, What is it like to be a bat?, 1974', tr: 'Thomas Nagel’dan, Yarasa olmak nasıl bir şeydir?, 1974' } },
+    { view: 'whole', seconds: 13, act: 'dark', text: { en: 'What if the machine is not playing the music, but dreaming it?', tr: 'Ya makine müziği çalmıyor da rüyasında görüyorsa?' } },
+  ],
   sources: { en: 'Where this comes from', tr: 'Kaynaklar' },
 
   secret: {

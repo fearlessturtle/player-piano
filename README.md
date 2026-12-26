@@ -1,18 +1,18 @@
-# The player piano
+# The Conscious Machine
 
-A portfolio in the dark. On a round plinth of black marble, among candles and white roses, a clockwork girl in a white lace gown and veil sits at an old piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads its music like a roll of punched paper, one of the oldest programs there are.
+Can a machine dream? A place in the dark, and one of [Milena's projects](https://fearlessturtle.github.io/). On a round plinth of black marble, among candles and white roses, a clockwork girl in a white lace gown and veil sits at an old piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads its music like a roll of punched paper, one of the oldest programs there are.
 
 Behind its glass the machine really runs. The notes are streaks of light on a turning barrel, every one throws its own hammer at its own string, and the engine below runs as long as the barrel turns.
 
-- **Every project is a paper roll.** The piano plays its title. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
+- **Words are paper rolls.** The piano plays them. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
 - **Punch your name** turns any word into a roll and makes a link to it.
 - **Play it yourself** gives the visitor the stool. A moment after the last key, the piano goes on from where it was.
-- **Ask the girl.** She answers a few questions about Milena, and hands over the roll that goes with the answer.
-- **The Conscious Machine** is the project behind this place: can a machine dream? It joins the player piano, the Orch-OR theory of consciousness and AI. A microtubule of light grows between the girl and the piano while you read.
+- **Ask the girl.** She answers a few questions, not all of them comfortably.
+- **The text** says what this is about. It joins the player piano, the Orch-OR theory of consciousness and AI. A microtubule of light grows between the girl and the piano while you read.
 - **Let it dream.** A Markov chain learns the sonata in the browser and writes sixteen new bars, different every time. Any roll can be kept as a MIDI file, and a MIDI keyboard can play the piano.
-- **The exhibition.** [Five scenes](https://fearlessturtle.github.io/player-piano/#exhibition) that end with a question.
+- **The exhibition.** [Eleven short scenes](https://fearlessturtle.github.io/player-piano/#exhibition) that begin with a girl at a piano and end with a question.
 - **The wall.** Visitors leave their names as rolls behind the piano.
-- **Quick view.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has everything on one plain page, for somebody with two minutes.
+- **Read only.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has the words without the piano.
 - **English and Turkish.** The site starts in the language of the browser.
 - There is one more roll. It is not on the list.
 
@@ -24,7 +24,7 @@ To change things: `npm install`, then `npm run dev`. `npm run build` writes the 
 
 ## Change what it says
 
-All words, links and projects are in [`src/content.js`](src/content.js). Copy a block in `rolls` to add a project. Where a text has `{ en, tr }`, change both. The words on the buttons are in [`src/words.js`](src/words.js). Pictures go in `public/images/`, the CV is `public/cv.pdf`.
+All words and links are in [`src/content.js`](src/content.js). Where a text has `{ en, tr }`, change both. The words on the buttons are in [`src/words.js`](src/words.js). Pictures go in `public/images/`.
 
 ## The visitors' wall
 
@@ -46,7 +46,7 @@ A visitor punches a name and presses **Hang it on the wall**. That opens a fille
 |---|---|
 | `src/content.js` | Words, links and the questions |
 | `src/words.js` | The two languages, and the words on the buttons |
-| `src/quick.js`, `quick.html` | The quick view |
+| `src/quick.js`, `quick.html` | The words without the piano |
 | `src/tubule.js` | The microtubule of light |
 | `src/visitors.js` | The names on the wall |
 | `src/music.js` | The music, and how a word becomes a roll |
