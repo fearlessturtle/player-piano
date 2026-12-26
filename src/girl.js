@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { rim, v3, clamp, smooth, damp } from './kit.js';
-import { buildHands, FINGER, PALM } from './hands.js';
+import { buildHands, FINGER, FORE, PALM, UPPER } from './hands.js';
 import { KEY_TOP, keyX } from './piano.js';
 
 // The pianist: an automaton in a white lace gown and veil. She faces +z in her own space, and +x is her left.
 // She was sculpted sitting down. Her joints were found in the sculpture; the gown has a second shape in which it falls to the floor.
 
-const ROOT = 0, TORSO = 1, HEAD = 2, UPPER = 3, FORE = 5;
+const ROOT = 0, TORSO = 1, HEAD = 2;
 // The piano plays by itself from the first note on. Her fingers only follow it, this many seconds late.
 const LATE = 0.07;
 // in the sculpture she looks a little down and to her right
@@ -89,7 +89,7 @@ export function buildGirl(scene, model) {
   mesh.bind(skeleton, new THREE.Matrix4());
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.girl = true;
   scene.add(mesh);
-  const body = [mesh, ...buildHands(skeleton, still, J)]; // she, her fingers and the two sides of her veil
+  const body = [mesh, ...buildHands(skeleton, still, J, model.sleeves)]; // she, her fingers and the two sides of her veil
   scene.add(...body.slice(1));
 
   // ── the veil: a net so thin that her face shows through, sprigs on it, and a heavy flowered edge

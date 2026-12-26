@@ -127,11 +127,25 @@ for s in(0,1):
     f=A(J[s]['F'],float)[1:,0];k=np.argsort(f[:,0]);m=isarm&(x*(1-2*s)>.1)&(z>.3);cut[m]=np.interp(x[m],f[k,0],f[k,2])+.002
 T=T[~(z>cut)[T].all(1)];e=np.where(z>cut)[0] # the edge of the palm is drawn back to an even line
 Q[e,2]=cut[e]*K;stand[e,2]=cut[e]*K;full[e,2]=cut[e]*K
+# ── the elbows were hollow and torn, so they are cut out too. src/hands.js puts a ball between two cuffs there
+unit=lambda v:v/np.linalg.norm(v)
+gone=np.zeros(n,bool);sleeves=[]
+for s in(0,1):
+    a,b,c=(seat(A([J[s][k]],float))[0] for k in'SEW');line=unit(c-a);pole=b-a;pole=unit(pole-line*(pole@line))
+    q=Q-b;du,df=unit(a-b),unit(c-b);v,w_=q@du,q@df;mine=isarm&(x*(1-2*s)>0)&(np.linalg.norm(q,axis=1)<.27)
+    for d,t,to,m in((du,v,(.22,.070)[s],mine&(v>=w_)),(df,w_,.078,mine&(v<w_))):
+        X_=unit(np.cross(-du if d is du else df,pole));Z_=np.cross(X_,-du if d is du else df)
+        g=m&(abs(t-to)<.005);e=q[g];sx,sz=e@X_,e@Z_;(x0,x1),(z0,z1)=np.percentile(sx,[2,98]),np.percentile(sz,[2,98])
+        sleeves.append([round(float(k),5) for k in(to,(x0+x1)/2,(z0+z1)/2,(x1-x0)/2,(z1-z0)/2)])
+        k=m&(t<to);gone|=k;_,cx,cz,rx,rz=sleeves[-1];ex,ez=q[k]@X_-cx,q[k]@Z_-cz;f=np.minimum(1,1/np.maximum(np.hypot(ex/rx,ez/rz),1e-6))
+        W[k]=0;W[k,(3 if d is du else 5)+s]=1
+        Q[k]=stand[k]=full[k]=b+to*d+(cx+ex*f)[:,None]*X_+(cz+ez*f)[:,None]*Z_ # the edge that is left hides under the cuff
+T=T[~gone[T].all(1)];sleeves[0]=[.22,-sleeves[2][1],*sleeves[2][2:]];print('sleeves',sleeves) # her left upper arm was sculpted as half a shell, so it gets the shape of the right one
 for s in(0,1):W[:,7+s]+=W[:,9+15*s:24+15*s].sum(1)
 W[:,9:]=0
 o=np.argsort(-W,axis=1)[:,:4];w=np.take_along_axis(W,o,1);w/=w.sum(1)[:,None]
 jt=lambda p:[round(float(v),5) for v in seat(A([p],float))[0]]
-info=dict(waist=HWA,rise=D,joints=[dict(S=jt(j['S']),E=jt(j['E']),W=jt(j['W']),F=[[jt(q) for q in f] for f in j['F']]) for j in J],neck=jt((-.02,.45,.02)),bones=nb)
+info=dict(waist=HWA,rise=D,joints=[dict(S=jt(j['S']),E=jt(j['E']),W=jt(j['W']),F=[[jt(q) for q in f] for f in j['F']]) for j in J],sleeves=sleeves,neck=jt((-.02,.45,.02)),bones=nb)
 # ── scraps of the block between her arms and the bodice
 at=isarm[T];tcx,tcy=P[T][:,:,0].mean(1),Q[T][:,:,1].mean(1)
 bad=(at.any(1)&~at.all(1)&(tcy<.86)&(tcy>.64)&(np.ptp(Q[T],axis=1).max(1)>.0)&(abs(tcx)<.33)&(P[T][:,:,2].mean(1)<.12))|(~at.any(1)&(abs(tcx)*K>.158)&(tcy>.665)&(tcy<.80))
