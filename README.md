@@ -1,0 +1,42 @@
+# The player piano
+
+A portfolio in the dark. A clockwork girl in a black gown plays a gothic piano. When she stands up, the piano goes on by itself, because it was never waiting for her: it reads a roll of punched paper, one of the oldest programs there are.
+
+- **Every project is a paper roll.** The piano plays its title. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
+- **Punch your name** turns any word into a roll and makes a link to it.
+- **Play it yourself** gives the visitor the stool. When they stop, the piano repeats what they played.
+- **Click the girl** and she answers.
+
+## Run it
+
+On Windows, double-click `start.bat`. It opens the finished site from `docs/` and needs only [Node.js](https://nodejs.org).
+
+To change things: `npm install`, then `npm run dev`. `npm run build` writes the finished site to `docs/`.
+
+## Change what it says
+
+All words, links and projects are in [`src/content.js`](src/content.js). Copy a block in `rolls` to add a project. Pictures go in `public/images/`, the CV is `public/cv.pdf`.
+
+## Controls
+
+| | |
+|---|---|
+| Drag, scroll | Look around, come closer |
+| Click the girl | She stands up, and later she answers |
+| Click the piano | Sit down and play |
+| A to ; and W to P | The keys, while you sit there. Left and right arrows change the octave |
+| Esc | Close the paper, or stand up |
+
+## Where things are
+
+| File | |
+|---|---|
+| `src/content.js` | Words and links |
+| `src/music.js` | The music, and how a word becomes a roll |
+| `src/audio.js` | The sound of the piano |
+| `src/piano.js`, `src/girl.js`, `src/stage.js` | The piano, the girl, the light and the floor |
+| `src/main.js` | What happens when |
+
+## Credits
+
+She plays the opening of Beethoven's Piano Sonata No. 14, led back into its first bar so that it never ends. The piano sound is the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), shortened and compressed. The typefaces are Grenze and Grenze Gotisch by Omnibus-Type.

@@ -1,0 +1,88 @@
+// Music as data. A roll is { notes, length, letters? }, and a note is
+// { t: second, d: seconds, m: MIDI number, v: 0..1, h: 'L' or 'R', f: finger 1..5 }.
+
+const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const num = (s) => {
+  const [, l, a, o] = /^([A-G])([#b]?)(\d)$/.exec(s);
+  return 12 * (+o + 1) + STEP[l] + (a === '#' ? 1 : a === 'b' ? -1 : 0);
+};
+
+// ── What she plays: the opening of Beethoven's sonata op. 27 no. 2, led back
+//    into its own first bar, so that it never ends.
+//    A bar is [bass notes with their beats], [four triplets], [melody].
+const BARS = [
+  [[['C#2 C#3', 4]], 'G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4', []],
+  [[['B1 B2', 4]], 'G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4', []],
+  [[['A1 A2', 2], ['F#1 F#2', 2]], 'A3 C#4 E4|A3 C#4 E4|A3 D4 F#4|A3 D4 F#4', []],
+  [[['G#1 G#2', 2], ['G#1 G#2', 2]], 'G#3 B#3 F#4|G#3 C#4 E4|G#3 C#4 D#4|F#3 B#3 D#4', []],
+  [[['C#2 G#2 C#3', 4]], 'E3 G#3 C#4|G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4', [['G#4', 3, 0.75], ['G#4', 3.75, 0.25]]],
+  [[['B#1 G#2 B#2', 4]], 'G#3 D#4 F#4|G#3 D#4 F#4|G#3 D#4 F#4|G#3 D#4 F#4', [['G#4', 0, 3], ['G#4', 3, 0.75], ['G#4', 3.75, 0.25]]],
+  [[['C#2 C#3', 2], ['F#1 F#2', 2]], 'G#3 C#4 E4|G#3 C#4 E4|A3 C#4 F#4|A3 C#4 F#4', [['G#4', 0, 2], ['A4', 2, 2]]],
+  [[['B1 B2', 2], ['B1 B2', 2]], 'G#3 B3 E4|G#3 B3 E4|A3 B3 D#4|A3 B3 D#4', [['G#4', 0, 2], ['F#4', 2, 1], ['B4', 3, 1]]],
+  [[['E2 E3', 4]], 'G#3 B3 E4|G#3 B3 E4|G#3 B3 E4|G#3 B3 E4', [['E4', 0, 2]]],
+  // the way back, which is not Beethoven's
+  [[['A1 A2', 2], ['F#1 F#2', 2]], 'A3 C#4 E4|A3 C#4 E4|A3 C#4 F#4|A3 C#4 F#4', [['A4', 2, 2]]],
+  [[['G#1 G#2', 4]], 'G#3 C#4 E4|G#3 C#4 E4|F#3 B#3 D#4|F#3 B#3 D#4', [['G#4', 0, 2], ['F#4', 2, 2]]],
+  [[['C#2 C#3', 4]], 'G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4|G#3 C#4 E4', [['E4', 0, 3]]],
+];
+
+function sonata() {
+  const beat = 60 / 55, notes = [];
+  // B# is the C above it
+  const pitch = (s) => (s.startsWith('B#') ? num('C' + (+s.at(-1) + 1)) : num(s));
+  BARS.forEach(([bass, triplets, melody], bar) => {
+    const t0 = bar * 4 * beat;
+    let b = 0;
+    for (const [chord, beats] of bass) {
+      const ps = chord.split(' ').map(pitch);
+      ps.forEach((m, i) => notes.push({ t: t0 + b * beat, d: beats * beat * 0.97, m, v: 0.46, h: 'L', f: i === 0 ? 5 : i === ps.length - 1 ? 1 : 2 }));
+      b += beats;
+    }
+    triplets.split('|').forEach((g, q) => g.split(' ').forEach((s, i) => {
+      const m = pitch(s), t = (q + i / 3) * beat;
+      if (melody.some(([p, at, len]) => pitch(p) === m && t >= at * beat - 0.01 && t < (at + len) * beat)) return;
+      notes.push({ t: t0 + t, d: beat * 0.36, m, v: 0.27 + (i === 0 ? 0.04 : 0) + 0.02 * Math.sin(bar * 3 + q), h: 'R', f: i + 1 });
+    }));
+    for (const [p, at, len] of melody) notes.push({ t: t0 + at * beat, d: len * beat * 0.95, m: pitch(p), v: 0.52, h: 'R', f: 5 });
+  });
+  return { id: 'sonata', notes: notes.sort((a, b) => a.t - b.t), length: BARS.length * 4 * beat };
+}
+export const SONATA = sonata();
+
+// ── A word as a roll. Every letter is its seven bits of ASCII. A 1 is a hole
+//    and sounds, a 0 is paper and is silent. The chord under it moves on with every letter.
+const CHORDS = [
+  ['C#2', 'C#3', 'G#3', 'C#4', 'E4', 'G#4', 'C#5'],
+  ['A1', 'A2', 'E3', 'C#4', 'E4', 'A4', 'C#5'],
+  ['F#1', 'F#2', 'C#3', 'A3', 'C#4', 'F#4', 'A4'],
+  ['G#1', 'G#2', 'D#3', 'C4', 'D#4', 'F#4', 'G#4'],
+  ['C#2', 'C#3', 'G#3', 'C#4', 'E4', 'G#4', 'E5'],
+  ['E2', 'E3', 'B3', 'E4', 'G#4', 'B4', 'E5'],
+  ['D2', 'D3', 'A3', 'D4', 'F#4', 'A4', 'D5'],
+  ['G#1', 'G#2', 'F#3', 'C4', 'D#4', 'G#4', 'C5'],
+].map((c) => c.map(num));
+const HAND = [['L', 5], ['L', 1], ['R', 1], ['R', 2], ['R', 3], ['R', 4], ['R', 5]];
+export const SLOT = 0.17;
+
+export const bits = (ch) => [6, 5, 4, 3, 2, 1, 0].map((b) => (ch.charCodeAt(0) >> b) & 1);
+export const plain = (word) => word.replace(/ı/g, 'i').normalize('NFD').replace(/[^\x20-\x7e]/g, '');
+
+export function punch(word) {
+  const letters = [...plain(word)], notes = [];
+  letters.forEach((ch, i) => bits(ch).forEach((on, s) => {
+    if (!on) return;
+    const [h, f] = HAND[s], t = (i * 8 + s) * SLOT;
+    notes.push({ t, d: SLOT * (s < 2 ? 7.5 - s : Math.min(3.2, 7.8 - s)), m: CHORDS[i % 8][s], v: s === 0 ? 0.5 : 0.36 + 0.03 * s, h, f });
+  }));
+  // it closes on the first chord, and waits a moment before it starts over
+  const end = letters.length * 8 * SLOT;
+  CHORDS[0].slice(0, 6).forEach((m, s) => notes.push({ t: end + s * 0.035, d: 2.2, m, v: 0.34, h: HAND[s][0], f: HAND[s][1] }));
+  return { id: 'word', word, letters, notes, length: end + 3 };
+}
+
+// ── What the visitor played, as a roll.
+export function remember(notes) {
+  const t0 = notes[0].t;
+  const copy = notes.map((n) => ({ ...n, t: n.t - t0 }));
+  return { id: 'you', notes: copy, length: Math.max(...copy.map((n) => n.t + Math.min(n.d, 1.5))) + 0.9 };
+}

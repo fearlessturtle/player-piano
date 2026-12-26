@@ -1,0 +1,19 @@
+{
+  "name": "player-piano",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview --open"
+  },
+  "dependencies": {
+    "@fontsource-variable/grenze-gotisch": "^6.0.0",
+    "@fontsource/grenze": "^6.0.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}

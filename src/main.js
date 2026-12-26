@@ -1,0 +1,404 @@
+import '@fontsource/grenze/400.css';
+import '@fontsource/grenze/400-italic.css';
+import '@fontsource/grenze/500.css';
+import '@fontsource/grenze/600.css';
+import '@fontsource-variable/grenze-gotisch';
+import './style.css';
+import * as THREE from 'three';
+import { rolls, cv, lines } from './content.js';
+import { SONATA, punch, remember } from './music.js';
+import { Piano, Transport } from './audio.js';
+import { buildPiano, KEY_TOP } from './piano.js';
+import { buildGirl } from './girl.js';
+import { buildStage } from './stage.js';
+import { $, dress, projectSheet, cvSheet, punchSheet, runTape } from './ui.js';
+import { clamp, damp, lerp, smooth, v3 } from './kit.js';
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sound = new Piano(), transport = new Transport(sound);
+let world = null; // stays empty in a browser without WebGL, where the words still work
+
+// ───────────────────────── the words
+let mode = 'her'; // her: she plays · self: the piano plays · you: the visitor plays
+let sheet = null, captionTimer;
+function say(text, seconds = 5) {
+  const c = $('#caption');
+  clearTimeout(captionTimer);
+  c.textContent = text;
+  c.classList.add('on');
+  captionTimer = setTimeout(() => c.classList.remove('on'), seconds * 1000);
+}
+function relabel() {
+  $('#stand').textContent = mode === 'her' ? 'Ask her to stand' : mode === 'you' ? 'Give her the seat back' : 'Let her play';
+  $('#seat').textContent = mode === 'you' ? 'Stand up' : 'Play it yourself';
+  document.body.classList.toggle('seated', mode === 'you');
+}
+
+function openSheet(id, nodes, roll) {
+  if (mode === 'you') leaveSeat();
+  sheet = id;
+  const p = $('#paper');
+  $('#sheet').replaceChildren(...nodes);
+  $('#sheet').scrollTop = 0;
+  p.hidden = false;
+  p.offsetWidth;
+  p.classList.add('out');
+  document.body.classList.add('reading');
+  document.querySelectorAll('#rolls button').forEach((b) => b.setAttribute('aria-current', b.dataset.id === id));
+  if (roll) transport.load(roll, 1);
+  if (mode === 'her') stand(true);
+}
+function closeSheet() {
+  if (!sheet) return;
+  const was = sheet;
+  sheet = null;
+  $('#paper').classList.remove('out');
+  document.body.classList.remove('reading');
+  document.querySelectorAll('#rolls button').forEach((b) => b.setAttribute('aria-current', false));
+  setTimeout(() => { if (!sheet) $('#paper').hidden = true; }, 900);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  transport.load(SONATA, 1.2);
+  document.querySelector(`#rolls [data-id="${was}"]`)?.focus({ preventScroll: true });
+}
+let picks = [];
+function pick(id) {
+  if (sheet === id) return closeSheet();
+  const r = rolls.find((x) => x.id === id);
+  if (!r && id !== cv.id) return;
+  picks.push(id);
+  openSheet(id, r ? projectSheet(r) : cvSheet(), punch((r ?? cv).title));
+  history.replaceState(null, '', `#${id}`);
+  $('#close').focus({ preventScroll: true });
+}
+function openPunch(word = '') {
+  openSheet('punch', punchSheet(word, { play: (w) => transport.load(punch(w), 0.5) }), word ? punch(word) : null);
+  if (matchMedia('(hover: hover)').matches) $('#word').focus({ preventScroll: true });
+}
+dress({ pick, punch: () => openPunch() });
+$('#close').onclick = closeSheet;
+$('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
+$('#stand').onclick = () => (mode === 'her' ? stand() : sit());
+$('#seat').onclick = () => (mode === 'you' ? leaveSeat(true) : takeSeat());
+$('#sound').onclick = (e) => {
+  sound.mute(!sound.muted);
+  e.currentTarget.setAttribute('aria-pressed', !sound.muted);
+  e.currentTarget.textContent = sound.muted ? 'Sound off' : 'Sound on';
+};
+relabel();
+
+// ───────────────────────── what she does
+let scene = 0; // a new wish of the visitor cancels the old one
+const tweens = new Set();
+const tween = (seconds, step, id = scene) => new Promise((done) => {
+  tweens.add({ t: 0, seconds, step, done, id });
+});
+const rest = (s, id) => tween(s, () => {}, id);
+const ASIDE = [v3(0, 0, 0.6), v3(-0.42, 0, 0.74), v3(-0.86, 0, 0.62), v3(-1.06, 0, 0.36)];
+const path = new THREE.CatmullRomCurve3(ASIDE);
+const FACING = 0.72;
+const turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+let spot = 0; // how far along the path she is, 0 at the piano and 1 aside
+
+async function stand(quick) {
+  if (mode === 'her') mode = 'self';
+  relabel();
+  const id = ++scene, g = world?.girl.state;
+  if (!g) return;
+  if (g.play > 0.5 && g.up < 0.5) {
+    // the hands leave the keys, and the keys go on
+    world.close = !quick;
+    await tween(quick ? 0.6 : 1.3, (t) => { g.lift = smooth(0, 1, t); }, id);
+    if (!quick) { say('She has stopped. It has not.', 6); world.gaze = 'hands'; await rest(2.6, id); }
+  }
+  world.close = false;
+  const s0 = world.stage.stool.position.z, up0 = g.up, play0 = g.play;
+  await tween(1.9, (t) => {
+    g.up = lerp(up0, 1, smooth(0.05, 1, t));
+    g.play = lerp(play0, 0, smooth(0.1, 0.8, t));
+    g.z = lerp(0.64, 0.6, t);
+    world.stage.stool.position.z = lerp(s0, 1.02, smooth(0.3, 0.9, t));
+  }, id);
+  await walk(1, id);
+  world.gaze = 'visitor';
+}
+async function walk(to, id) {
+  const g = world.girl.state, from = spot, yaw0 = g.yaw, p = v3(), d = v3();
+  world.gaze = 'path';
+  await tween(Math.max(0.01, Math.abs(to - from) * 3.6), (t) => {
+    spot = lerp(from, to, smooth(0, 1, t));
+    path.getPointAt(clamp(spot), p); path.getTangentAt(clamp(spot), d);
+    g.x = p.x; g.z = p.z;
+    const way = Math.atan2(d.x, d.z) + (to < from ? Math.PI : 0), end = to ? FACING : Math.PI;
+    g.yaw = turnTo(turnTo(yaw0, way, smooth(0, 0.3, t)), end, smooth(0.68, 1, t));
+  }, id);
+}
+async function sit() {
+  if (mode === 'you') leaveSeat(true, true);
+  mode = 'her';
+  relabel();
+  const id = ++scene, g = world?.girl.state;
+  if (!g) return;
+  if (transport.roll !== SONATA) transport.load(SONATA, 5.5);
+  if (g.up > 0.5) await walk(0, id);
+  world.gaze = 'hands';
+  world.close = false;
+  const s0 = world.stage.stool.position.z, up0 = g.up, lift0 = g.lift, z0 = g.z, x0 = g.x;
+  g.lift = 1;
+  await tween(1.8, (t) => {
+    g.up = lerp(up0, 0, smooth(0, 0.95, t));
+    g.x = lerp(x0, 0, t); g.z = lerp(z0, 0.64, t); g.yaw = turnTo(g.yaw, Math.PI, t);
+    g.play = smooth(0.35, 1, t);
+    world.stage.stool.position.z = lerp(s0, 0.64, smooth(0.1, 0.8, t));
+  }, id);
+  await tween(0.8, (t) => { g.lift = 1 - smooth(0, 1, t); }, id);
+  spot = 0;
+  aloneSince = clock;
+}
+
+// ───────────────────────── the visitor's turn
+const WHITES = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], WHITE_AT = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
+const BLACKS = { KeyW: 1, KeyE: 3, KeyT: 6, KeyY: 8, KeyU: 10, KeyO: 13, KeyP: 15 };
+const offset = (code) => (code in BLACKS ? BLACKS[code] : WHITES.includes(code) ? WHITE_AT[WHITES.indexOf(code)] : null);
+let base = 60, live = null, lastTouch = 0, echo = false;
+const down = new Map(); // what holds a key → { m, note, voice }
+function labels() {
+  if (!world || !matchMedia('(hover: hover)').matches) return;
+  const name = (c) => (c === 'Semicolon' ? ';' : c.slice(3));
+  world.piano.label([...WHITES, ...Object.keys(BLACKS)].map((c) => [base + offset(c), name(c)]));
+}
+function takeSeat() {
+  closeSheet();
+  if (mode === 'her' || (world && world.girl.state.up < 0.99)) stand(true);
+  mode = 'you';
+  relabel();
+  transport.stop();
+  live = null; echo = false;
+  labels();
+  if (world) world.piano.letters.visible = true;
+  say(matchMedia('(hover: hover)').matches ? 'Click the keys, or use the letters on them. Then stop, and listen.' : 'Touch the keys. Then stop, and listen.', 8);
+}
+function leaveSeat(resume, quiet) {
+  for (const k of [...down.keys()]) release(k);
+  mode = 'self';
+  live = null; echo = false;
+  if (world) world.piano.letters.visible = false;
+  relabel();
+  if (resume) transport.load(SONATA, quiet ? 5.5 : 1.4);
+}
+function press(by, m, v = 0.5) {
+  if (m == null || m < 21 || m > 108 || down.get(by)?.m === m) return;
+  release(by);
+  if (echo || !live) { transport.stop(); echo = false; live = { live: true, notes: [], length: 1e9, since: clock }; $('#caption').classList.remove('on'); }
+  const note = { t: clock - live.since, d: Infinity, m, v };
+  live.notes.push(note);
+  if (live.notes.length > 160) live.notes.shift();
+  down.set(by, { m, note, voice: sound.ctx && sound.play(m, v, 0) });
+  lastTouch = clock;
+}
+function release(by) {
+  const h = down.get(by);
+  if (!h) return;
+  down.delete(by);
+  h.note.d = Math.max(0.08, (live ? clock - live.since : 0) - h.note.t);
+  h.voice?.stop();
+  lastTouch = clock;
+}
+function answer() { // the piano has listened, and now it plays the visitor
+  if (mode !== 'you' || echo || !live || down.size || live.notes.length < 3 || clock - lastTouch < 2.1) return;
+  echo = true;
+  transport.load(remember(live.notes), 0.5);
+  say('That was you. This is only the paper.', 7);
+}
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape') return sheet ? closeSheet() : mode === 'you' ? leaveSeat(true) : null;
+  if (mode !== 'you' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { base = clamp(base + (e.code === 'ArrowLeft' ? -12 : 12), 36, 84); return labels(); }
+  const o = offset(e.code);
+  if (o != null) { e.preventDefault(); press(e.code, base + o, 0.42 + Math.random() * 0.12); }
+});
+addEventListener('keyup', (e) => release(e.code));
+addEventListener('blur', () => { for (const k of [...down.keys()]) release(k); });
+
+// ───────────────────────── sound may start with the first touch
+let heard = false;
+const wake = () => {
+  if (heard) return;
+  heard = true;
+  sound.start();
+  aloneSince = clock;
+  if (!sheet && mode === 'her') say('She will play as long as you like.', 5);
+};
+for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, { capture: true });
+document.addEventListener('visibilitychange', () => { if (sound.ctx) document.hidden ? sound.ctx.suspend() : sound.ctx.resume(); });
+
+// ───────────────────────── the dark
+let clock = 0, aloneSince = 0;
+const on = new Map();
+
+function build() {
+  const canvas = $('#world');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  const three = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+  const stage = buildStage(renderer, three), piano = buildPiano(three), girl = buildGirl(three);
+  stage.stool.position.set(0, 0, 0.64);
+
+  // slower computers get fewer pixels first, then no mirror in the floor
+  const tiers = [1.75, 1.25, 1, 0.8];
+  let tier = 0, frames = 0, spent = 0;
+  const ratio = () => Math.min(devicePixelRatio, tiers[tier]);
+  const size = () => { renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight, false); };
+  addEventListener('resize', size);
+  size();
+  const watch = (dt) => {
+    if (clock < 3 || document.hidden || dt > 0.4) return;
+    frames++; spent += dt;
+    if (spent < 1.5) return;
+    const slow = spent / frames;
+    if (slow > (tier < 2 ? 0.024 : 0.045) && tier < tiers.length - 1) { tier++; size(); if (tier === 2) stage.reflections(false); }
+    frames = spent = 0;
+  };
+
+  // ── the camera moves around the piano
+  const VIEWS = {
+    her: { az: 1.12, pol: 1.33, dist: 4.3, at: v3(0.02, 0.86, 0.3) },
+    self: { az: 0.5, pol: 1.36, dist: 4.9, at: v3(-0.56, 0.92, 0.15) },
+    lift: { az: 1.0, pol: 1.16, dist: 2.7, at: v3(0.02, 0.86, 0.22) }, // her hands in the air above keys that still move
+    you: { az: 0, pol: 0.86, dist: 1.55, at: v3(0, 0.81, 0.07) },
+    read: { az: 0.36, pol: 1.38, dist: 4.7, at: v3(-0.36, 0.95, 0.1) },
+  };
+  const cam = { ...VIEWS.her, at: VIEWS.her.at.clone(), side: 0, high: 0 }, own = { az: 0, pol: 0, zoom: 1 };
+  let view = 'her';
+  const aim3 = v3();
+  const place = (dt) => {
+    const want = sheet ? 'read' : mode === 'self' && world.close ? 'lift' : mode;
+    if (want !== view) { view = want; own.az = own.pol = 0; own.zoom = 1; }
+    const v = VIEWS[view], tall = innerWidth < 821, aspect = innerWidth / (tall && sheet ? innerHeight * 0.36 : innerHeight);
+    const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.75) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' ? 2 : 1.65), k = calm ? 50 : 1.7;
+    const drift = calm ? 0 : Math.sin(clock * 0.11) * 0.035;
+    cam.az = damp(cam.az, clamp(v.az + own.az, -1.4, 1.4) + drift, k, dt);
+    cam.pol = damp(cam.pol, clamp(v.pol + own.pol, 0.55, 1.52), k, dt);
+    cam.dist = damp(cam.dist, v.dist * fit * own.zoom, k, dt);
+    cam.at.lerp(aim3.copy(v.at).setX(v.at.x + (tall && view === 'self' ? 0.14 : 0)), 1 - Math.exp(-k * dt));
+    cam.side = damp(cam.side, sheet && !tall ? Math.min(560, innerWidth * 0.46) / 2 : 0, 2.6, dt);
+    cam.high = damp(cam.high, tall ? (sheet ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
+    camera.position.setFromSphericalCoords(cam.dist, cam.pol, cam.az).add(cam.at);
+    camera.lookAt(cam.at);
+    camera.aspect = innerWidth / innerHeight;
+    camera.setViewOffset(innerWidth, innerHeight, cam.side, cam.high, innerWidth, innerHeight);
+  };
+
+  // ── hands of the visitor
+  const ray = new THREE.Raycaster(), p2 = new THREE.Vector2();
+  const box = (w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+  const herBox = box(0.5, 1.5, 0.5), caseBox = box(1.5, 1.4, 0.7);
+  caseBox.position.set(0, 0.75, -0.05); caseBox.updateMatrixWorld();
+  const aim = (e) => { p2.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); ray.setFromCamera(p2, camera); };
+  const keyUnder = (e) => { aim(e); const h = ray.intersectObjects([piano.blacks, piano.whites])[0]; return h && piano.keyAt(h.object, h.instanceId); };
+  const under = (e) => {
+    aim(e);
+    herBox.position.set(girl.state.x, 0.75, girl.state.z); herBox.updateMatrixWorld();
+    const h = ray.intersectObjects([herBox, caseBox])[0];
+    return h ? (h.object === herBox ? 'her' : 'piano') : null;
+  };
+  const touches = new Map();
+  let moved = 0, spread = 0;
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const m = mode === 'you' && !sheet ? keyUnder(e) : null;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, key: m != null });
+    moved = 0; spread = 0;
+    if (m != null) press('p' + e.pointerId, m);
+  };
+  canvas.onpointermove = (e) => {
+    const t = touches.get(e.pointerId);
+    world.pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+    if (!t) { if (e.pointerType === 'mouse') canvas.classList.toggle('hot', mode === 'you' ? keyUnder(e) != null : !!under(e)); return; }
+    if (t.key) { const m = keyUnder(e); if (m != null) press('p' + e.pointerId, m, 0.42); return; }
+    const dx = e.clientX - t.x, dy = e.clientY - t.y;
+    t.x = e.clientX; t.y = e.clientY;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (spread) own.zoom = clamp(own.zoom * (spread / d), 0.45, 1.3);
+      spread = d;
+      return;
+    }
+    const s = view === 'you' ? 0.0016 : 0.005;
+    own.az = clamp(own.az - dx * s, -1.4 - VIEWS[view].az, 1.4 - VIEWS[view].az);
+    own.pol = clamp(own.pol - dy * s * 0.7, 0.55 - VIEWS[view].pol, 1.52 - VIEWS[view].pol);
+  };
+  let line = 0;
+  canvas.onpointerup = canvas.onpointercancel = (e) => {
+    const t = touches.get(e.pointerId);
+    touches.delete(e.pointerId);
+    release('p' + e.pointerId);
+    if (!t || t.key || moved > 8 || e.type === 'pointercancel') return;
+    const what = under(e);
+    if (mode === 'you') return;
+    if (what === 'piano' && !sheet) takeSeat();
+    if (what === 'her') {
+      if (mode === 'her') return stand();
+      world.gaze = 'visitor';
+      const order = rolls.map((r) => r.id), n = picks.length;
+      const inOrder = n > 1 && n === new Set(picks).size && picks.every((id, i) => id === order[i]);
+      const loops = transport.loops, count = loops === 1 ? 'once' : loops === 2 ? 'twice' : `${loops} times`;
+      let text = lines[line++ % lines.length];
+      if (text.includes('{loops}') && !loops) text = lines[line++ % lines.length];
+      if (inOrder) { text = 'You read them in the order they were listed. So would it.'; picks = []; }
+      say(text.replace('{loops}', count), 6);
+    }
+  };
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); own.zoom = clamp(own.zoom * Math.exp(e.deltaY * 0.0008), 0.45, 1.3); }, { passive: false });
+
+  world = { watch, renderer, three, camera, stage, piano, girl, gaze: 'hands', pointer: new THREE.Vector2(), cam };
+  const look = v3(), eyes = v3();
+  return (dt) => {
+    clock += dt;
+    for (const t of [...tweens]) {
+      if (t.id !== scene) { tweens.delete(t); continue; }
+      t.t += dt;
+      t.step(clamp(t.t / t.seconds));
+      if (t.t >= t.seconds) { tweens.delete(t); t.done(); }
+    }
+    transport.update();
+    answer();
+    const playing = echo || mode !== 'you' ? transport.roll : live, pos = playing === live && live ? clock - live.since : transport.pos;
+    on.clear();
+    if (playing && playing === transport.roll) for (const n of playing.notes) { const d = pos - n.t; if (d >= 0 && d < Math.min(n.d * 0.94, n.d - 0.03)) on.set(n.m, n.v); }
+    for (const h of down.values()) on.set(h.m, 0.5);
+    piano.update(dt, clock, on, playing, pos, calm);
+
+    // where she looks
+    if (world.gaze === 'visitor') { eyes.copy(camera.position); if (mode === 'you') eyes.set(0, KEY_TOP, 0.1); else eyes.x += world.pointer.x * 0.9; eyes.y += world.pointer.y * 0.4; } else if (world.gaze === 'hands') eyes.set((girl.hands[0].x + girl.hands[1].x) / 2 + Math.sin(clock * 0.4) * 0.14, KEY_TOP, 0.12); else eyes.set(-0.3, 1.0, 1.6);
+    look.lerp(eyes, 1 - Math.exp(-dt * 4));
+    girl.state.look.copy(look);
+    girl.update(dt, clock, piano, on, transport.roll === SONATA ? playing : null, pos, calm);
+    // when nobody asks, she stands up by herself
+    if (heard && mode === 'her' && !sheet && girl.state.lift < 0.01 && girl.state.play > 0.99 && clock - aloneSince > 26) { aloneSince = 1e9; stand(); }
+    const t = sheet && $('#sheet .tape');
+    if (t) { if (transport.roll?.word) runTape(t, pos); }
+    place(dt);
+    stage.update(clock, ratio());
+  };
+}
+
+transport.load(SONATA, 1.5);
+let step;
+try { step = build(); } catch (e) { console.warn('No WebGL here, so the piano stays in the dark.', e); }
+if (step) {
+  const { renderer, three, camera } = world;
+  let before = 0;
+  const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
+  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, press, release, SONATA, say };
+  if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
+}
+document.body.classList.add('lit');
+
+const from = decodeURIComponent(location.hash.slice(1));
+if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else if (from) pick(from);
+addEventListener('hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && h !== sheet) h.startsWith('say=') ? openPunch(h.slice(4)) : pick(h); });
