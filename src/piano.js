@@ -45,6 +45,14 @@ export function buildPiano(scene, model) {
     const m = part(s); m.position.set(wheels[s].position.x, y, z); m.scale.set(k < 1 ? 0.7 : 1, k, k); wheels[s + k] = m;
   }
 
+  // a small stone angel listens on the lid
+  const angel = model.parts.angel, tone = new Float32Array(angel.attributes.position.count * 3);
+  for (let i = 0; i < tone.length / 3; i++) { const k = 0.12 + 0.55 * angel.attributes.uv.getX(i) ** 1.6; tone.set([k, k * 0.96, k * 0.9], i * 3); }
+  angel.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+  const stone = new THREE.Mesh(angel, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, envMapIntensity: 0.7 }));
+  stone.position.set(0.6, 1.292, -0.2); stone.rotation.y = -0.1; stone.scale.setScalar(0.19); stone.castShadow = stone.receiveShadow = true;
+  group.add(stone);
+
   const glass = new THREE.MeshStandardMaterial({ color: '#040a12', roughness: 0.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, envMapIntensity: 0.4 });
   const pane = (w, h, x, y, z, ry = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glass); m.position.set(x, y, z); m.rotation.y = ry; group.add(m); };
   pane(1.4, 0.35, 0, 0.995, -0.024); pane(1.08, 0.33, 0.115, 0.3, -0.045);

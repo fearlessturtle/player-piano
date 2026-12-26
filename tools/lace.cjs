@@ -1,0 +1,5 @@
+const {chromium}=require('/opt/node-tools/node_modules/playwright'),http=require('http'),fs=require('fs');
+(async()=>{const s=http.createServer((q,r)=>{if(q.url=='/')return r.setHeader('content-type','text/html'),r.end('<body>');r.setHeader('content-type','text/javascript');r.end(fs.readFileSync('.'+q.url))}).listen(0);
+const b=await chromium.launch(),p=await b.newPage();p.on('pageerror',e=>console.log(e));await p.goto('http://localhost:'+s.address().port);
+const run=async(js,f)=>{const d=await p.evaluate(async js=>{const m=await import('/lace.js'),c=document.createElement('canvas');new Function('m','c',js)(m,c);return c.toDataURL('image/png')},js);fs.writeFileSync(f,Buffer.from(d.split(',')[1],'base64'))};
+await run('m.mantilla(c,[.60,.235,.95],{x:-.72,z:-1.02,w:1.44,h:1.325},2840)','veil.png');await run('m.tile(c,2048)','lace.png');await run('c.width=c.height=256;const g=c.getContext("2d");g.fillStyle="#000";g.fillRect(0,0,256,256);g.strokeStyle="#fff";m.net(g,256,256,32,3.4,1)','net.png');await b.close();s.close()})()

@@ -1,11 +1,16 @@
 import numpy as np, json
 from scipy.ndimage import gaussian_filter
-rd=lambda n,t,k:np.fromfile('g1.'+n,t).reshape(-1,k)
+rd=lambda n,t,k:np.fromfile('h1.'+n,t).reshape(-1,k)
 P=rd('pos','f',3).astype(float);N=rd('nor','f',3).astype(float);UV=rd('uv','f',2);T=rd('idx','u4',3)
 # the flat underside is never seen
 tc=P[T].mean(1);fn=np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]);fn/=np.linalg.norm(fn,axis=1)[:,None]+1e-12
 T=T[~((tc[:,1]<-.822)&(fn[:,1]<-.9))]
-use,inv=np.unique(T,return_inverse=True);T=inv.reshape(-1,3);P,N,UV=P[use],N[use],UV[use]
+plain=np.load('plain.npy').astype(float)
+use,inv=np.unique(T,return_inverse=True);T=inv.reshape(-1,3);P,N,UV,plain=P[use],N[use],UV[use],plain[use]
+# the lace runs around the body, so the cloth needs a seam at the back
+th=np.arctan2(P[:,0],P[:,2]);tt=th[T];wrap=(tt.max(1)-tt.min(1))>np.pi;lo=(tt<0)&wrap[:,None]
+o,j=np.unique(T[lo],return_inverse=True);T[lo]=len(P)+j;turnU=np.r_[th,th[o]+2*np.pi]/(2*np.pi)
+P,N,UV,plain=np.r_[P,P[o]],np.r_[N,N[o]],np.r_[UV,UV[o]],np.r_[plain,plain[o]]
 sm=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 A=np.array
 def seg(p,a,b):
@@ -119,6 +124,18 @@ N1=nm(turn(N,g0,g1));N2=nm(turn(N,g0,g2))
 o=np.argsort(-W,axis=1)[:,:4];w=np.take_along_axis(W,o,1);w/=w.sum(1)[:,None]
 jt=lambda p:[round(float(v),5) for v in seat(A([p],float))[0]]
 info=dict(waist=HWA,rise=D,joints=[dict(S=jt(j['S']),E=jt(j['E']),W=jt(j['W']),F=[[jt(q) for q in f] for f in j['F']]) for j in J],neck=jt((-.02,.45,.02)),bones=nb)
+# ── scraps of the block between her arms and the bodice
+at=isarm[T];tcx,tcy=P[T][:,:,0].mean(1),Q[T][:,:,1].mean(1)
+bad=(at.any(1)&~at.all(1)&(tcy<.86)&(tcy>.64)&(np.ptp(Q[T],axis=1).max(1)>.0)&(abs(tcx)<.33)&(P[T][:,:,2].mean(1)<.12))|(~at.any(1)&(abs(tcx)*K>.158)&(tcy>.665)&(tcy<.80))
+print('scraps',bad.sum());T=T[~bad]
+plain=np.maximum(plain,(y>.1)&(y<.47)&(z<.015)&~isarm)
+# ── where the lace lies: u around (whole turns), v down along the cloth; how much of it; where the paint is not used
+cloth=body*(1-sm(.46,.50,y)*(1-np.maximum(sm(.69,.715,y),plain*(y>.5)*(z<.10)))*(np.hypot(x,z-.03)<.30))*(1-((np.hypot(x,z)<.085)&(y>.33)&(y<.6)))
+sk2=sm(HWA-.012,HWA+.006,h);rr=np.hypot(Q[:,0],Q[:,2])
+skirt=h<HWA
+lu=np.where(skirt,turnU*12,turnU*5);lv=np.where(skirt,u*3.9,(rr*.85-h)*5+20)
+LC=np.c_[(lu+16)/32,lv/32,cloth,plain];print('lace',LC.min(0),LC.max(0))
+np.clip(LC,0,1).astype('f').tofile('G.lc')
 np.savez('rig.npz',P=Q,N=N1,UV=UV,T=T,I=o,W=w,S=stand,SN=N2);json.dump(info,open('rig.json','w'))
 for nme,p,nn in(('sit',Q,N1),('up',full,N2)):
     p.astype('f').tofile(f't_{nme}.pos');nn.astype('f').tofile(f't_{nme}.nor');UV.tofile(f't_{nme}.uv');T.astype('u4').tofile(f't_{nme}.idx')
@@ -126,3 +143,16 @@ print(n,len(T),'arms',isarm.sum(),json.dumps(info)[:900])
 Q.astype('f').tofile('G.pos');N1.astype('f').tofile('G.nor');UV.tofile('G.uv');T.astype('u4').tofile('G.idx')
 o.astype('u1').tofile('G.si');wq=np.round(w*255).astype(int);wq[:,0]+=255-wq.sum(1);wq.astype('u1').tofile('G.sw')
 (stand-Q).astype('f').tofile('G.dp');N2.astype('f').tofile('G.n2');print('uv',UV.min(),UV.max())
+
+# ── the veil: a second thin cloth
+d=np.load('veil.npz');V=d['P'].astype(float);F=d['F'];q=d['q'];t=np.r_[F[:,[0,1,2]],F[:,[0,2,3]]]
+from scipy.sparse import coo_matrix
+e=np.r_[F[:,[0,1]],F[:,[1,2]],F[:,[2,3]],F[:,[3,0]]];e=np.r_[e,e[:,::-1]];m=coo_matrix((np.ones(len(e)),e.T),(len(V),)*2).tocsr();m.data[:]=1;m=m.multiply(1/np.asarray(m.sum(1))).tocsr()
+for k in(.5,-.52,.5,-.52):V+=k*(m@V-V) # tiny creases out, folds stay
+hv=sm(.38,.62,V[:,1]);V=seat(V.copy())
+fn=np.cross(V[t[:,1]]-V[t[:,0]],V[t[:,2]]-V[t[:,0]]);nv=np.zeros_like(V)
+for k in range(3):np.add.at(nv,t[:,k],fn)
+nv=nm(nv)
+if nv[:,1].sum()<0:nv=-nv;t=t[:,::-1]
+V.astype('f').tofile('V.pos');nv.astype('f').tofile('V.nor');np.c_[(q[:,0]+.72)/1.44,1-(q[:,1]+1.02)/1.325].astype('f').tofile('V.uv');t.astype('u4').tofile('V.idx')
+si=np.zeros((len(V),4),'u1');si[:,0]=2;si[:,1]=1;a=np.round(hv*255).astype('u1');si.tofile('V.si');np.c_[a,255-a,a*0,a*0].astype('u1').tofile('V.sw');print('veil',len(V),len(t),V.min(0),V.max(0))

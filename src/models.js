@@ -22,6 +22,7 @@ async function unpack(name) {
     g.setAttribute('normal', arrows(s.nor));
     g.setAttribute('uv', new THREE.BufferAttribute(new Uint16Array(bytes(s.uv, 4).buffer), 2, true));
     if (s.si) { g.setAttribute('skinIndex', new THREE.BufferAttribute(bytes(s.si, 4), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(bytes(s.sw, 4), 4, true)); }
+    if (s.lc) g.setAttribute('lace', new THREE.BufferAttribute(new Uint16Array(bytes(s.lc, 8).buffer), 4, true)); // where the lace lies, how much of it, and where the paint is not used
     if (s.dp) { // the second shape, stored as the way each point goes
       const a = g.attributes.normal, b = arrows(s.dn), turn = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) turn.set([b.getX(i) - a.getX(i), b.getY(i) - a.getY(i), b.getZ(i) - a.getZ(i)], i * 3);
@@ -43,7 +44,15 @@ async function skin(name, small) {
   return { map, roughnessMap: rough, metalnessMap: rough, normalMap, roughness: 1, metalness: 1 };
 }
 
+// The lace was drawn thread by thread in tools/lace.js.
+async function threads(name) {
+  const t = await new THREE.TextureLoader().loadAsync(here(`${name}.webp`));
+  t.wrapS = t.wrapT = name === 'veil' ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+
 export async function loadModels(small) {
-  const [piano, girl, wood, lace] = await Promise.all([unpack('piano.bin'), unpack('girl.bin'), skin('piano', small), skin('girl', small)]);
-  return { piano: { ...piano, skin: wood }, girl: { ...girl, skin: lace } };
+  const [piano, girl, wood, cloth, veil, lace, net] = await Promise.all([unpack('piano.bin'), unpack('girl.bin'), skin('piano', small), skin('girl', small), ...['veil', 'lace', 'net'].map(threads)]);
+  return { piano: { ...piano, skin: wood }, girl: { ...girl, skin: cloth, threads: { veil, lace, net } } };
 }

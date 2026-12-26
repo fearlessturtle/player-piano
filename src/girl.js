@@ -54,11 +54,64 @@ export function buildGirl(scene, model) {
   });
   const skeleton = new THREE.Skeleton(bones, still.map((m) => m.clone().invert()));
 
+  // ── the gown: ivory satin with fine lace over it. The sculpture's own paint stays on her porcelain and in the folds
+  const { threads } = model;
   const lace = rim(new THREE.MeshStandardMaterial({ ...model.skin, side: THREE.DoubleSide, envMapIntensity: 0.75, color: '#efe6da' }), '#7f9fd0', 3, 0.14);
+  const rimmed = lace.onBeforeCompile;
+  lace.onBeforeCompile = (s) => {
+    rimmed(s);
+    s.uniforms.laceMap = { value: threads.lace };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 lace; varying vec4 vLace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLace = lace;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D laceMap; varying vec4 vLace; float isCloth, thread;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 at = vLace.xy * 32.0;
+        float paint = dot(texture2D(map, vMapUv, 2.0).rgb, vec3(0.333));
+        isCloth = vLace.z * max(smoothstep(0.08, 0.24, paint), vLace.w);
+        thread = texture2D(laceMap, at).r;
+        float fold = mix(clamp(paint * 1.7, 0.55, 1.0), 0.95, vLace.w);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.50, 0.44, 0.385), vec3(0.88, 0.83, 0.75), smoothstep(0.03, 0.8, thread)) * fold, isCloth);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, mix(0.46, 0.92, thread), isCloth);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - isCloth;')
+      .replace('#include <normal_fragment_maps>', `vec3 smoothNormal = normal;
+        #include <normal_fragment_maps>
+        normal = normalize(mix(normal, smoothNormal, isCloth * 0.7));
+        { // the threads stand a little above the satin
+          vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px);
+          float det = dot(px, rx) * faceDirection, near = 1.0 - smoothstep(0.004, 0.02, length(fwidth(at)));
+          vec2 dh = vec2(texture2D(laceMap, at + dFdx(at)).r - thread, texture2D(laceMap, at + dFdy(at)).r - thread) * 0.0011 * isCloth * near;
+          normal = normalize(abs(det) * normal - sign(det) * (dh.x * rx + dh.y * ry));
+        }`);
+  };
+  lace.customProgramCacheKey = () => 'gown';
   const mesh = new THREE.SkinnedMesh(model.parts.girl, lace);
   mesh.bind(skeleton, new THREE.Matrix4());
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.girl = true;
   scene.add(mesh);
+
+  // ── the veil: a net so thin that her face shows through, sprigs on it, and a heavy flowered edge
+  const tulle = (side, order) => {
+    const m = rim(new THREE.MeshStandardMaterial({ color: '#efe6da', roughness: 0.85, envMapIntensity: 0.9, side, transparent: true, depthWrite: false }), '#7f9fd0', 2, 0.1);
+    const rimmed = m.onBeforeCompile;
+    m.onBeforeCompile = (s) => {
+      rimmed(s);
+      s.uniforms.veilMap = { value: threads.veil }; s.uniforms.netMap = { value: threads.net };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = uv;');
+      s.fragmentShader = s.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform sampler2D veilMap, netMap; varying vec2 vCloth;')
+        .replace('#include <map_fragment>', `vec2 sewn = texture2D(veilMap, vCloth).rg;
+          float net = texture2D(netMap, vCloth * vec2(1.44, 1.325) * 26.0).r;
+          float slant = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+          diffuseColor.a = smoothstep(0.3, 0.6, sewn.g) * max(sewn.r * 0.95, net * 0.42 + 0.05 + 0.3 * slant * slant);
+          if (diffuseColor.a < 0.004) discard;`);
+    };
+    m.customProgramCacheKey = () => 'veil';
+    const v = new THREE.SkinnedMesh(model.parts.veil, m);
+    v.bind(skeleton, new THREE.Matrix4());
+    v.frustumCulled = false; v.receiveShadow = true; v.renderOrder = order;
+    scene.add(v);
+  };
+  tulle(THREE.BackSide, 2); tulle(THREE.FrontSide, 3);
 
   // ── the pose
   const hands = [0, 1].map((side) => ({ side, sgn: side ? -1 : 1, x: side ? 0.16 : -0.22, z: 0.32, wrist: v3(), f: v3(0, 0, -1), u: v3(0, 1, 0), tips: arms[side].fingers.map(() => v3()), press: 0, ready: false }));
