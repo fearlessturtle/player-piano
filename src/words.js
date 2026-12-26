@@ -60,6 +60,19 @@ export const ui = {
 
   same: { en: 'Turn the roll', tr: 'Ruloyu çevir' },
   chance: { en: 'Let chance in', tr: 'Rastlantıyı içeri al' },
+  dream: { en: 'Let it dream', tr: 'Rüya görsün' },
+  keep: { en: 'Keep this music (MIDI)', tr: 'Bu müziği indir (MIDI)' },
+  keyboard: { en: 'Connect a MIDI keyboard', tr: 'MIDI klavye bağla' },
+  noKeyboard: { en: 'No MIDI keyboard found', tr: 'MIDI klavye bulunamadı' },
+  visit: { en: 'Enter the exhibition', tr: 'Sergiye gir' },
+  exit: { en: 'Leave the exhibition', tr: 'Sergiden çık' },
+  whatIf: { en: 'What if the machine is not playing the music, but dreaming it?', tr: 'Ya makine müziği çalmıyor da rüyasında görüyorsa?' },
+  scenes: {
+    old: { en: 'An old piano, alone in the dark.', tr: 'Karanlıkta yapayalnız, eski bir piyano.' },
+    keys: { en: 'Nobody is touching the keys.', tr: 'Tuşlara kimse dokunmuyor.' },
+    glass: { en: 'Behind the blue glass, a machine turns.', tr: 'Mavi camın arkasında bir makine dönüyor.' },
+    mind: { en: 'Now it plays something nobody wrote.', tr: 'Şimdi kimsenin yazmadığı bir şey çalıyor.' },
+  },
   sources: { en: 'Where this comes from', tr: 'Kaynaklar' },
 
   secret: {

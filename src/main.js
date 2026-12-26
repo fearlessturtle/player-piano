@@ -5,16 +5,17 @@ import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
-import { rolls, cv, about, essay, lines, questions, me } from './content.js';
-import { SONATA, punch, turnOver, throwDice } from './music.js';
+import { rolls, cv, about, machine, lines, questions, me } from './content.js';
+import { SONATA, punch, turnOver, throwDice, dream, midi } from './music.js';
 import { t, ui, lang, setLang } from './words.js';
 import { Piano, Transport } from './audio.js';
 import { loadModels } from './models.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
+import { buildTubule } from './tubule.js';
 import { buildWall, visit, leave, names } from './visitors.js';
-import { $, el, dress, projectSheet, aboutSheet, cvSheet, essaySheet, secretSheet, punchSheet, runTape } from './ui.js';
+import { $, el, dress, projectSheet, aboutSheet, cvSheet, machineSheet, secretSheet, punchSheet, runTape } from './ui.js';
 import { clamp, damp, lerp, smooth, v3 } from './kit.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +40,7 @@ function relabel() {
 }
 
 function openSheet(id, nodes, roll) {
+  endTour();
   if (mode === 'you') leaveSeat();
   hush(true);
   night = id === 'back' ? 1 : 0;
@@ -71,13 +73,34 @@ let picks = [];
 function pick(id) {
   if (sheet === id) return closeSheet();
   if (id === 'back') return found() ? turn() : null;
-  const r = [...rolls, essay, about, cv].find((x) => x.id === id);
+  const r = [machine, ...rolls, about, cv].find((x) => x.id === id);
   if (!r) return;
   picks.push(id);
-  openSheet(id, r === cv ? cvSheet() : r === about ? aboutSheet() : r === essay ? essaySheet({ same: () => transport.load(SONATA, 0.4), chance: () => transport.load(throwDice(SONATA), 0.4) }) : projectSheet(r), punch(r.title));
+  openSheet(id, r === cv ? cvSheet() : r === about ? aboutSheet() : r === machine ? machineSheet(DEEDS) : projectSheet(r), punch(r.title));
   history.replaceState(null, '', `#${id}`);
   $('#close').focus({ preventScroll: true });
 }
+const DEEDS = {
+  visit: () => tour(),
+  same: () => transport.load(SONATA, 0.4),
+  chance: () => transport.load(throwDice(SONATA), 0.4),
+  dream: () => transport.load(dream(), 0.4),
+  keep() { // what plays now, as a file
+    const roll = transport.roll ?? SONATA, url = URL.createObjectURL(new Blob([midi(roll)], { type: 'audio/midi' }));
+    el('a', { href: url, download: `the-conscious-machine-${roll.id}.mid` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  },
+  async keyboard(e) { // a real keyboard plays this piano
+    const button = e.currentTarget;
+    const access = await navigator.requestMIDIAccess().catch(() => null), inputs = [...(access?.inputs.values() ?? [])];
+    if (!inputs.length) return (button.textContent = t(ui.noKeyboard));
+    for (const i of inputs) i.onmidimessage = ({ data: [status, m, v] }) => {
+      const kind = status & 0xf0;
+      if (kind === 0x90 && v) { if (mode !== 'you') takeSeat(); press(`midi${m}`, m, 0.15 + (v / 127) * 0.6); } else if (kind === 0x90 || kind === 0x80) release(`midi${m}`);
+    };
+    takeSeat();
+  },
+};
 function openPunch(word = '') {
   openSheet('punch', punchSheet(word, { names, play: (w) => transport.load(punch(w), 0.5), hang: (w) => { leave(w); world?.wall.set(names()); } }), word ? punch(word) : null);
   if (matchMedia('(hover: hover)').matches) $('#word').focus({ preventScroll: true });
@@ -108,7 +131,7 @@ function speak(text, show) {
   const b = (label, onclick, className = '') => el('button', { textContent: t(label), onclick, className });
   const offers = (show ?? []).map((id) => {
     if (id === 'email') { const mail = me.links.find((l) => l.url.startsWith('mailto:')); return mail && el('a', { href: mail.url, textContent: t(ui.write), className: 'roll' }); }
-    const r = [...rolls, essay, about, cv].find((x) => x.id === id);
+    const r = [machine, ...rolls, about, cv].find((x) => x.id === id);
     return r && b(r.nav ?? r.title, () => pick(id), 'roll');
   });
   talk.firstElementChild.textContent = t(text);
@@ -116,6 +139,7 @@ function speak(text, show) {
   talk.lastElementChild.replaceChildren(...offers.filter(Boolean), ...questions.map((q) => b(q.ask, () => { talk.q = q; speak(q.answer, q.show); transport.load(punch(q.word), 0.7); })), b(ui.enough, () => { hush(); $('#ask').focus({ preventScroll: true }); }, 'enough'));
 }
 function ask(text = ui.askTitle) {
+  endTour();
   if (sheet) closeSheet();
   if (mode === 'you') leaveSeat(true);
   if (mode === 'her') stand(true);
@@ -135,6 +159,7 @@ $('#lang').onclick = () => { setLang(lang === 'en' ? 'tr' : 'en'); say('', 0); w
 $('#ask').onclick = () => ask();
 $('#punch').onclick = () => openPunch();
 $('#close').onclick = closeSheet;
+$('#exit').onclick = () => { endTour(); transport.load(SONATA, 1); };
 $('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
 $('#stand').onclick = () => (mode === 'her' ? stand() : sit());
 $('#seat').onclick = () => (mode === 'you' ? leaveSeat(true) : takeSeat());
@@ -179,6 +204,9 @@ async function stand(quick) {
   if (!quick) say(ui.itself, 7);
   await walk(1, id);
   world.gaze = 'visitor';
+  if (quick) return;
+  await rest(7, id);
+  if (mode === 'self' && !sheet && !asking && !shown) say(ui.whatIf, 9);
 }
 async function walk(to, id) {
   const g = world.girl.state, from = spot, yaw0 = g.yaw, p = v3(), d = v3();
@@ -192,6 +220,7 @@ async function walk(to, id) {
   }, id);
 }
 async function sit() {
+  endTour();
   if (mode === 'you') leaveSeat(true, true);
   mode = 'her';
   relabel();
@@ -214,6 +243,54 @@ async function sit() {
   aloneSince = clock;
 }
 
+// ───────────────────────── the exhibition: the piano first, then its keys, its works, a thought, and the question
+let shown = null; // the scene that is on
+async function tour() {
+  closeSheet();
+  hush();
+  if (mode === 'you') leaveSeat(true);
+  if (mode === 'her') stand(true); else if (spot > 0.99) ++scene;
+  document.body.classList.add('touring');
+  history.replaceState(null, '', '#exhibition');
+  $('#exit').focus({ preventScroll: true });
+  shown = 'dark';
+  if (transport.roll !== SONATA) transport.load(SONATA, 1);
+  say('', 0);
+  const id = scene;
+  await dip(id, () => { shown = 'old'; night = 0.55; if (world) world.girl.show(false); }); // at first there is only the piano
+  while (!heard && shown) await rest(0.3, id);
+  for (const [name, seconds] of [['old', 7], ['keys', 7], ['glass', 8], ['mind', 11], ['whatIf', 10]]) {
+    if (!shown || id !== scene) return;
+    if (name === 'glass') night = 0;
+    if (name === 'mind') await dip(id, () => { shown = name; transport.load(dream(), 1.5); world.gaze = 'visitor'; world.girl.show(true); });
+    if (!shown) return;
+    shown = name;
+    await rest(1.2, id);
+    if (!shown) return;
+    say(ui.scenes[name] ?? ui.whatIf, seconds - 1.2);
+    await rest(seconds, id);
+  }
+  if (shown) pick(machine.id);
+}
+async function dip(id, change) { // the picture goes dark, and something is different when it comes back
+  document.body.classList.add('dip');
+  await rest(0.8, id);
+  if (!shown) return;
+  change();
+  if (world) world.cut = true;
+  document.body.classList.remove('dip');
+}
+function endTour() {
+  if (!shown) return;
+  shown = null;
+  if (world) world.girl.show(true);
+  document.body.classList.remove('dip');
+  night = 0;
+  say('', 0);
+  document.body.classList.remove('touring');
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
 // ───────────────────────── the visitor's turn
 const WHITES = ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon'], WHITE_AT = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16];
 const BLACKS = { KeyW: 1, KeyE: 3, KeyT: 6, KeyY: 8, KeyU: 10, KeyO: 13, KeyP: 15 };
@@ -226,6 +303,7 @@ function labels() {
   world.piano.label([...WHITES, ...Object.keys(BLACKS)].map((c) => [base + offset(c), name(c)]));
 }
 function takeSeat() {
+  endTour();
   closeSheet();
   hush();
   if (mode === 'her' || (world && world.girl.state.up < 0.99)) stand(true);
@@ -277,7 +355,7 @@ function goOn() { // nobody has touched a key for a while, so the piano goes on 
 }
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') return sheet ? closeSheet() : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
+  if (e.code === 'Escape') return shown ? $('#exit').click() : sheet ? closeSheet() : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
   if (mode !== 'you' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { base = clamp(base + (e.code === 'ArrowLeft' ? -12 : 12), 36, 84); return labels(); }
   const o = offset(e.code);
@@ -287,7 +365,7 @@ addEventListener('keyup', (e) => release(e.code));
 addEventListener('blur', () => { for (const k of [...down.keys()]) release(k); });
 
 // ───────────────────────── sound may start with the first touch, or at once where the browser allows it
-let heard = false;
+let heard = false, clock = 0, aloneSince = 0;
 function hear() {
   if (heard || !sound.allowed) return;
   heard = true;
@@ -307,7 +385,6 @@ for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListen
 document.addEventListener('visibilitychange', () => { if (sound.ctx) document.hidden ? heard && sound.ctx.suspend() : heard && sound.ctx.resume(); });
 
 // ───────────────────────── the dark
-let clock = 0, aloneSince = 0;
 const on = new Map();
 
 async function build() {
@@ -320,7 +397,7 @@ async function build() {
   const three = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
   const stage = buildStage(renderer, three), piano = buildPiano(three, models.piano), girl = buildGirl(three, models.girl);
   stage.stool.position.set(0, 0, SEATED);
-  const wall = buildWall(three);
+  const wall = buildWall(three), tubule = buildTubule(three);
   wall.set(names());
   document.fonts?.load("500 44px Grenze").then(() => wall.set(names()));
 
@@ -346,23 +423,26 @@ async function build() {
     self: { az: 0.42, pol: 1.34, dist: 6.1, at: v3(-0.2, 0.72, 0.15) },
     lift: { az: 0.95, pol: 1.13, dist: 2.7, at: v3(0.02, 0.7, 0.22) }, // her hands in the air above keys that still move
     you: { az: 0, pol: 0.86, dist: 1.6, at: v3(0, 0.69, 0.07) },
+    old: { az: -0.5, pol: 1.4, dist: 5.6, at: v3(0.1, 0.86, 0) }, keys: { az: -0.5, pol: 1.02, dist: 1.9, at: v3(0.1, 0.72, 0.15) },
+    glass: { az: 0.24, pol: 1.42, dist: 2.1, at: v3(0, 0.98, 0) }, mind: { az: 0.3, pol: 1.42, dist: 3.6, at: v3(-0.48, 1.3, 0.15) }, whatIf: { az: 0.1, pol: 1.4, dist: 7.4, at: v3(-0.2, 0.95, 0) },
     read: { az: 0.36, pol: 1.36, dist: 5.7, at: v3(-0.3, 0.86, 0.1) },
   };
   const cam = { ...VIEWS.her, at: VIEWS.her.at.clone(), side: 0, high: 0 }, own = { az: 0, pol: 0, zoom: 1 };
   let view = 'her';
   const aim3 = v3();
   const place = (dt) => {
-    const want = sheet ? 'read' : mode === 'self' && world.close ? 'lift' : mode;
+    const want = (shown === 'dark' ? null : shown) ?? (sheet ? 'read' : mode === 'self' && world.close ? 'lift' : mode);
     if (want !== view) { view = want; own.az = own.pol = 0; own.zoom = 1; }
     const v = VIEWS[view], tall = innerWidth < 821, aspect = innerWidth / (tall && sheet ? innerHeight * 0.36 : innerHeight);
-    const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.95) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' ? 2 : 1.65), k = calm ? 50 : 1.7;
+    const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.95) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' || view === 'mind' ? 2 : 1.65), k = calm || world.cut ? 1e3 : 1.7;
+    world.cut = false;
     const drift = calm ? 0 : Math.sin(clock * 0.11) * 0.035;
     cam.az = damp(cam.az, clamp(v.az + own.az, -1.4, 1.4) + drift, k, dt);
     cam.pol = damp(cam.pol, clamp(v.pol + own.pol, 0.55, 1.52), k, dt);
     cam.dist = damp(cam.dist, v.dist * fit * own.zoom, k, dt);
     cam.at.lerp(aim3.copy(v.at).setX(v.at.x + (tall && view === 'self' ? 0.14 : 0)), 1 - Math.exp(-k * dt));
     cam.side = damp(cam.side, tall ? 0 : sheet ? Math.min(560, innerWidth * 0.46) / 2 : asking ? Math.min(420, innerWidth * 0.36) / 2 : 0, 2.6, dt);
-    cam.high = damp(cam.high, tall ? (sheet ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
+    cam.high = damp(cam.high, tall && !shown ? (sheet ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
     camera.position.setFromSphericalCoords(cam.dist, cam.pol, cam.az).add(cam.at);
     camera.lookAt(cam.at);
     camera.aspect = innerWidth / innerHeight;
@@ -459,6 +539,7 @@ async function build() {
     piano.update(dt, clock, on, playing, pos, calm, (mode === 'her' ? 0.75 : 1.25) + world.dark * 0.9);
     world.dark = damp(world.dark, night, 1.1, dt);
     wall.update(clock, calm);
+    tubule.update(dt, clock, (sheet === machine.id || shown === 'mind' || shown === 'whatIf') && girl.state.up > 0.9 && spot > 0.95, on, girl.headPos, calm);
 
     // where she looks
     if (world.gaze === 'visitor') { eyes.copy(camera.position); if (mode === 'you') eyes.set(0, KEY_TOP, 0.1); else eyes.x += world.pointer.x * 0.9; eyes.y += world.pointer.y * 0.4; } else if (world.gaze === 'hands') eyes.set((girl.hands[0].x + girl.hands[1].x) / 2 + Math.sin(clock * 0.4) * 0.14, KEY_TOP, 0.12); else eyes.set(-0.3, 1.0, 1.6);
@@ -493,12 +574,12 @@ async function light() {
   }
   let before = 0;
   const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
-  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, ask, turn, press, release, SONATA, say };
+  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, tour, midi, dream, ask, turn, press, release, SONATA, say };
   if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
 }
 const eye = v3();
-light();
+light.done = light();
 
 const from = decodeURIComponent(location.hash.slice(1));
-if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else if (from) pick(from);
-addEventListener('hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && h !== sheet) h.startsWith('say=') ? openPunch(h.slice(4)) : pick(h); });
+if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else if (from === 'exhibition') light.done.then(tour); else if (from) pick(from);
+addEventListener('hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && h !== sheet) h === 'exhibition' ? shown || tour() : h.startsWith('say=') ? openPunch(h.slice(4)) : pick(h); });

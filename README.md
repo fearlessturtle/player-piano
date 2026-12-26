@@ -8,7 +8,9 @@ Behind its glass the machine really runs. The notes are streaks of light on a tu
 - **Punch your name** turns any word into a roll and makes a link to it.
 - **Play it yourself** gives the visitor the stool. A moment after the last key, the piano goes on from where it was.
 - **Ask the girl.** She answers a few questions about Milena, and hands over the roll that goes with the answer.
-- **Is anyone playing?** A short essay on the player piano, the quantum theory of consciousness and AI, with a roll that lets chance in.
+- **The Conscious Machine** is the project behind this place: can a machine dream? It joins the player piano, the Orch-OR theory of consciousness and AI. A microtubule of light grows between the girl and the piano while you read.
+- **Let it dream.** A Markov chain learns the sonata in the browser and writes sixteen new bars, different every time. Any roll can be kept as a MIDI file, and a MIDI keyboard can play the piano.
+- **The exhibition.** [Five scenes](https://fearlessturtle.github.io/player-piano/#exhibition) that end with a question.
 - **The wall.** Visitors leave their names as rolls behind the piano.
 - **Quick view.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has everything on one plain page, for somebody with two minutes.
 - **English and Turkish.** The site starts in the language of the browser.
@@ -45,6 +47,7 @@ A visitor punches a name and presses **Hang it on the wall**. That opens a fille
 | `src/content.js` | Words, links and the questions |
 | `src/words.js` | The two languages, and the words on the buttons |
 | `src/quick.js`, `quick.html` | The quick view |
+| `src/tubule.js` | The microtubule of light |
 | `src/visitors.js` | The names on the wall |
 | `src/music.js` | The music, and how a word becomes a roll |
 | `src/audio.js` | The sound of the piano |

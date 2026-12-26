@@ -1,4 +1,4 @@
-import { me, rolls, cv, about, essay } from './content.js';
+import { me, rolls, cv, about, machine } from './content.js';
 import { bits, plain, SLOT } from './music.js';
 import { t, ui } from './words.js';
 
@@ -11,7 +11,7 @@ export function dress({ pick, found }) {
   $('#who h1').textContent = me.name;
   $('#line').textContent = t(me.line);
   $('#links').replaceChildren(...me.links.filter((l) => l.url).map((l) => el('a', { href: l.url, textContent: t(l.label), ...(l.url.startsWith('http') && { target: '_blank', rel: 'noopener' }) })));
-  $('#rolls').replaceChildren(...[...rolls, essay, about, cv, ...(found ? [{ id: 'back', title: '~', nav: ui.secret.title }] : [])].map((r) => {
+  $('#rolls').replaceChildren(...[machine, ...rolls, about, cv, ...(found ? [{ id: 'back', title: '~', nav: ui.secret.title }] : [])].map((r) => {
     const mark = el('span', { className: 'mark' }, ...holes(plain(r.title)[0]));
     mark.setAttribute('aria-hidden', 'true');
     const b = el('button', { onclick: () => pick(r.id) }, mark, t(r.nav) ?? r.title);
@@ -19,7 +19,7 @@ export function dress({ pick, found }) {
     return b;
   }));
   $('#rolls').setAttribute('aria-label', t(ui.rolls));
-  for (const id of ['hear', 'ask', 'punch', 'close', 'quick']) $(`#${id}`).textContent = t(ui[id]);
+  for (const id of ['hear', 'ask', 'punch', 'close', 'quick', 'exit']) $(`#${id}`).textContent = t(ui[id]);
   $('#lang').textContent = t(ui.other);
 }
 
@@ -56,17 +56,24 @@ export const projectBody = (r) => [
   ...r.images.map((i) => el('img', { src: i.src, alt: i.alt, loading: 'lazy' })),
 ].filter(Boolean);
 export const aboutBody = () => about.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), s.text && para(s.text), list(s.points)]).filter(Boolean);
-export const cvBody = () => cv.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), el('dl', {}, ...s.rows.map(([a, b]) => el('div', {}, el('dt', { textContent: t(a) }), el('dd', { textContent: t(b) }))))]);
+const table = (rows) => rows && el('dl', {}, ...rows.map(([a, b]) => el('div', {}, el('dt', { textContent: t(a) }), el('dd', { textContent: t(b) }))));
+export const cvBody = () => cv.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), table(s.rows)]);
 
 export const projectSheet = (r) => [tape(r.title), ...head(r), ...projectBody(r)];
 export const aboutSheet = () => [tape(about.title), ...head(about, me.name), ...aboutBody(), el('div', { className: 'go' }, link(cv.file, t(ui.openCv), true), ...reach())];
 export const cvSheet = () => [tape(cv.title), ...head(cv, me.name), ...cv.text.map(para), el('div', { className: 'go' }, link(cv.file, t(ui.openCv), true), ...reach()), ...cvBody()];
-export const essaySheet = ({ same, chance }) => [
-  tape(essay.title), ...head(essay, t(essay.nav)),
-  ...essay.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), ...(s.text ?? []).map(para), list(s.points),
-    s.try && el('div', { className: 'go' }, el('button', { className: 'main', textContent: t(ui.same), onclick: same }), el('button', { textContent: t(ui.chance), onclick: chance }))]),
-  el('h3', { textContent: t(ui.sources) }), el('ul', { className: 'sources' }, ...essay.sources.map((s) => el('li', {}, link(s.url, t(s.label))))),
-].filter(Boolean);
+const quote = (x) => x && el('blockquote', { textContent: t(x) });
+export const machineSheet = ({ visit, same, chance, dream, keep, keyboard }) => {
+  const b = (label, onclick, className = '') => el('button', { type: 'button', textContent: t(label), onclick, className });
+  return [
+    tape(machine.title), ...head(machine, machine.nav), el('p', { className: 'field', textContent: t(machine.field) }), para(machine.about),
+    ...machine.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), quote(s.quote), ...(s.text ?? []).map(para), list(s.points), table(s.rows),
+      s.tour && el('div', { className: 'go' }, b(ui.visit, visit, 'main')),
+      s.try && el('div', { className: 'go' }, b(ui.dream, dream, 'main'), b(ui.chance, chance), b(ui.same, same), b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
+    el('p', { className: 'lead', textContent: t(machine.end) }),
+    el('h3', { textContent: t(ui.sources) }), el('ul', { className: 'sources' }, ...machine.sources.map((s) => el('li', {}, link(s.url, t(s.label))))),
+  ].filter(Boolean);
+};
 export function secretSheet(notes) {
   const s = ui.secret;
   return [el('h2', { id: 'paper-title', textContent: t(s.title) }), el('p', { className: 'kind', textContent: t(s.kind) }), el('p', { className: 'lead', textContent: t(s.lead) }), ...s.text.map(para), list(s.facts(notes))];

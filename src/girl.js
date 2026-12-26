@@ -88,6 +88,7 @@ export function buildGirl(scene, model) {
   mesh.bind(skeleton, new THREE.Matrix4());
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.girl = true;
   scene.add(mesh);
+  const body = [mesh]; // she and the two sides of her veil
 
   // ── the veil: a net so thin that her face shows through, sprigs on it, and a heavy flowered edge
   const tulle = (side, order) => {
@@ -110,6 +111,7 @@ export function buildGirl(scene, model) {
     v.bind(skeleton, new THREE.Matrix4());
     v.frustumCulled = false; v.receiveShadow = true; v.renderOrder = order;
     scene.add(v);
+    body.push(v);
   };
   tulle(THREE.BackSide, 2); tulle(THREE.FrontSide, 3);
 
@@ -217,5 +219,5 @@ export function buildGirl(scene, model) {
       h.ready = true;
     }
   }
-  return { state: st, update, mesh, headPos, hands };
+  return { state: st, update, mesh, show: (on) => { for (const b of body) b.visible = on; }, headPos, hands };
 }
