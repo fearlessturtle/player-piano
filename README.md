@@ -1,6 +1,6 @@
 # The player piano
 
-A portfolio in the dark. A clockwork girl in an ivory lace gown and veil sits at an old piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads its music like a roll of punched paper, one of the oldest programs there are.
+A portfolio in the dark. On a round plinth of black marble, among candles and white roses, a clockwork girl in a white lace gown and veil sits at an old piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads its music like a roll of punched paper, one of the oldest programs there are.
 
 Behind its glass the machine really runs. The notes are streaks of light on a turning barrel, every one throws its own hammer at its own string, and the engine below runs as long as the barrel turns.
 
@@ -36,10 +36,13 @@ All words, links and projects are in [`src/content.js`](src/content.js). Copy a 
 | `src/content.js` | Words and links |
 | `src/music.js` | The music, and how a word becomes a roll |
 | `src/audio.js` | The sound of the piano |
-| `src/works.js` | The machine behind the glass |
-| `src/piano.js`, `src/girl.js`, `src/stage.js` | The piano, the girl, the light and the floor |
+| `src/piano.js`, `src/works.js` | The piano, and the machine behind its glass |
+| `src/girl.js` | How the girl moves |
+| `src/stage.js`, `src/setting.js` | The light and the floor, and what stands around them |
+| `src/models.js`, `public/models/` | The two sculptures and how they are loaded |
+| `tools/` | How the sculptures were cut, slimmed and given joints |
 | `src/main.js` | What happens when |
 
 ## Credits
 
-She plays the opening of Beethoven's Piano Sonata No. 14, led back into its first bar so that it never ends. The piano sound is the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), shortened and compressed. The typefaces are Grenze and Grenze Gotisch by Omnibus-Type.
+The girl and the piano were sculpted with [Meshy](https://www.meshy.ai). She plays the opening of Beethoven's Piano Sonata No. 14, led back into its first bar so that it never ends. The piano sound is the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), shortened and compressed. The typefaces are Grenze and Grenze Gotisch by Omnibus-Type.

@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { rolls, cv, lines } from './content.js';
 import { SONATA, punch } from './music.js';
 import { Piano, Transport } from './audio.js';
+import { loadModels } from './models.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
@@ -95,7 +96,7 @@ const tween = (seconds, step, id = scene) => new Promise((done) => {
 const rest = (s, id) => tween(s, () => {}, id);
 const ASIDE = [v3(0, 0, 0.6), v3(-0.42, 0, 0.74), v3(-0.86, 0, 0.62), v3(-1.06, 0, 0.36)];
 const path = new THREE.CatmullRomCurve3(ASIDE);
-const FACING = 0.72;
+const FACING = 0.72, SEATED = 0.6;
 const turnTo = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 let spot = 0; // how far along the path she is, 0 at the piano and 1 aside
 
@@ -116,7 +117,7 @@ async function stand(quick) {
     g.up = lerp(up0, 1, smooth(0.05, 1, t));
     g.play = lerp(play0, 0, smooth(0.1, 0.8, t));
     g.z = lerp(0.64, 0.6, t);
-    world.stage.stool.position.z = lerp(s0, 1.02, smooth(0.3, 0.9, t));
+    world.stage.stool.position.z = lerp(s0, 1.14, smooth(0.1, 0.8, t));
   }, id);
   if (!quick) say('It was playing by itself from the start.', 7);
   await walk(1, id);
@@ -149,7 +150,7 @@ async function sit() {
     g.up = lerp(up0, 0, smooth(0, 0.95, t));
     g.x = lerp(x0, 0, t); g.z = lerp(z0, 0.64, t); g.yaw = turnTo(g.yaw, Math.PI, t);
     g.play = smooth(0.35, 1, t);
-    world.stage.stool.position.z = lerp(s0, 0.64, smooth(0.1, 0.8, t));
+    world.stage.stool.position.z = lerp(s0, SEATED, smooth(0.1, 0.8, t));
   }, id);
   await tween(0.8, (t) => { g.lift = 1 - smooth(0, 1, t); }, id);
   spot = 0;
@@ -238,20 +239,20 @@ document.addEventListener('visibilitychange', () => { if (sound.ctx) document.hi
 let clock = 0, aloneSince = 0;
 const on = new Map();
 
-function build() {
-  const canvas = $('#world');
+async function build() {
+  const canvas = $('#world'), models = await loadModels(Math.min(innerWidth, innerHeight) < 700);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const three = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
-  const stage = buildStage(renderer, three), piano = buildPiano(three), girl = buildGirl(three);
-  stage.stool.position.set(0, 0, 0.64);
+  const stage = buildStage(renderer, three), piano = buildPiano(three, models.piano), girl = buildGirl(three, models.girl);
+  stage.stool.position.set(0, 0, SEATED);
 
   // slower computers get fewer pixels first, then no mirror in the floor
   const tiers = [1.75, 1.25, 1, 0.8];
-  let tier = 0, frames = 0, spent = 0;
+  let tier = innerWidth < 821 ? 1 : 0, frames = 0, spent = 0;
   const ratio = () => Math.min(devicePixelRatio, tiers[tier]);
   const size = () => { renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight, false); };
   addEventListener('resize', size);
@@ -267,11 +268,11 @@ function build() {
 
   // ── the camera moves around the piano
   const VIEWS = {
-    her: { az: 1.12, pol: 1.33, dist: 4.3, at: v3(0.02, 0.86, 0.3) },
-    self: { az: 0.5, pol: 1.36, dist: 4.9, at: v3(-0.56, 0.92, 0.15) },
-    lift: { az: 1.0, pol: 1.16, dist: 2.7, at: v3(0.02, 0.86, 0.22) }, // her hands in the air above keys that still move
-    you: { az: 0, pol: 0.86, dist: 1.55, at: v3(0, 0.81, 0.07) },
-    read: { az: 0.36, pol: 1.38, dist: 4.7, at: v3(-0.36, 0.95, 0.1) },
+    her: { az: 0.98, pol: 1.3, dist: 5.7, at: v3(0.02, 0.66, 0.2) },
+    self: { az: 0.42, pol: 1.34, dist: 6.1, at: v3(-0.2, 0.72, 0.15) },
+    lift: { az: 0.95, pol: 1.13, dist: 2.7, at: v3(0.02, 0.7, 0.22) }, // her hands in the air above keys that still move
+    you: { az: 0, pol: 0.86, dist: 1.6, at: v3(0, 0.69, 0.07) },
+    read: { az: 0.36, pol: 1.36, dist: 5.7, at: v3(-0.3, 0.86, 0.1) },
   };
   const cam = { ...VIEWS.her, at: VIEWS.her.at.clone(), side: 0, high: 0 }, own = { az: 0, pol: 0, zoom: 1 };
   let view = 'her';
@@ -280,7 +281,7 @@ function build() {
     const want = sheet ? 'read' : mode === 'self' && world.close ? 'lift' : mode;
     if (want !== view) { view = want; own.az = own.pol = 0; own.zoom = 1; }
     const v = VIEWS[view], tall = innerWidth < 821, aspect = innerWidth / (tall && sheet ? innerHeight * 0.36 : innerHeight);
-    const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.75) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' ? 2 : 1.65), k = calm ? 50 : 1.7;
+    const fit = view === 'you' ? clamp(1.5 / aspect, 1, 1.3) : view === 'her' || view === 'lift' ? clamp(1.2 / aspect, 1, 1.95) : clamp(1.25 / (innerWidth / innerHeight), 1, view === 'self' ? 2 : 1.65), k = calm ? 50 : 1.7;
     const drift = calm ? 0 : Math.sin(clock * 0.11) * 0.035;
     cam.az = damp(cam.az, clamp(v.az + own.az, -1.4, 1.4) + drift, k, dt);
     cam.pol = damp(cam.pol, clamp(v.pol + own.pol, 0.55, 1.52), k, dt);
@@ -297,8 +298,8 @@ function build() {
   // ── hands of the visitor
   const ray = new THREE.Raycaster(), p2 = new THREE.Vector2();
   const box = (w, h, d) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
-  const herBox = box(0.5, 1.5, 0.5), caseBox = box(1.5, 1.4, 0.7);
-  caseBox.position.set(0, 0.75, -0.05); caseBox.updateMatrixWorld();
+  const herBox = box(0.7, 1.5, 0.6), caseBox = box(1.65, 1.3, 0.7);
+  caseBox.position.set(0, 0.65, -0.1); caseBox.updateMatrixWorld();
   const aim = (e) => { p2.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); ray.setFromCamera(p2, camera); };
   const keyUnder = (e) => { aim(e); const h = ray.intersectObjects([piano.blacks, piano.whites])[0]; return h && piano.keyAt(h.object, h.instanceId); };
   const under = (e) => {
@@ -385,21 +386,31 @@ function build() {
     const t = sheet && $('#sheet .tape');
     if (t) { if (transport.roll?.word) runTape(t, pos); }
     place(dt);
-    stage.update(clock, ratio());
+    stage.update(clock, ratio(), calm);
   };
 }
 
 transport.load(SONATA, 1.5);
-let step;
-try { step = build(); } catch (e) { console.warn('No WebGL here, so the piano stays in the dark.', e); }
-if (step) {
-  const { renderer, three, camera } = world;
+async function light() {
+  const slow = setTimeout(() => say('The candles are being lit.', 60), 900);
+  let step;
+  try { step = await build(); } catch (e) { console.warn('No 3D here, so the piano stays in the dark.', e); }
+  clearTimeout(slow);
+  $('#caption').classList.remove('on');
+  document.body.classList.add('lit');
+  if (!step) return;
+  const { renderer, three, camera, girl, stage } = world, g = girl.state;
+  if (mode !== 'her') { // the visitor was faster than the models
+    spot = 1; path.getPointAt(1, eye); Object.assign(g, { up: 1, play: 0, lift: 0, x: eye.x, z: eye.z, yaw: FACING }); stage.stool.position.z = 1.14; world.gaze = 'visitor';
+    if (mode === 'you') { labels(); world.piano.letters.visible = true; }
+  }
   let before = 0;
   const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
   if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, press, release, SONATA, say };
   if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
 }
-document.body.classList.add('lit');
+const eye = v3();
+light();
 
 const from = decodeURIComponent(location.hash.slice(1));
 if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else if (from) pick(from);

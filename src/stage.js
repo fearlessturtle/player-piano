@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { Batch, canvas } from './kit.js';
+import { buildSetting, buildBench, PLINTH } from './setting.js';
 
-// Nothing but a pool of light on a black floor.
+// The light in the dark, and the polished top of the plinth.
 export function buildStage(renderer, scene) {
   scene.background = new THREE.Color('#000000');
 
@@ -12,7 +12,7 @@ export function buildStage(renderer, scene) {
   lamp('#b9c4ff', 7, 2.4, 2.4, 0.5, 5, 1); lamp('#8894d8', 3, 0.8, 5, -5, 1.5, 1.5); lamp('#ffb98a', 2.2, 0.7, 3, 5, 0.8, 2.5); lamp('#27507e', 1.6, 5, 1.2, 0, 0.6, 6);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(room, 0.03).texture;
-  scene.environmentIntensity = 0.42;
+  scene.environmentIntensity = 0.5;
   pm.dispose();
 
   const key = new THREE.SpotLight('#cfd6ff', 46, 9, 0.4, 0.75, 2);
@@ -26,7 +26,7 @@ export function buildStage(renderer, scene) {
   scene.add(key, key.target, back, back.target, front, front.target);
 
   // ── the floor: polished stone that forgets everything a few steps away
-  const mirror = new Reflector(new THREE.CircleGeometry(3.4, 48), { textureWidth: 512, textureHeight: 512, clipBias: 0.002, multisample: 0, shader: {
+  const mirror = new Reflector(new THREE.CircleGeometry(PLINTH.r, 96), { textureWidth: 512, textureHeight: 512, clipBias: 0.002, multisample: 0, shader: {
     name: 'Floor',
     uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, on: { value: 1 }, glow: { value: 1 } },
     vertexShader: 'uniform mat4 textureMatrix; varying vec4 vR; varying vec2 vP; void main(){ vR = textureMatrix * vec4(position,1.); vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -34,9 +34,9 @@ export function buildStage(renderer, scene) {
       float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
       void main(){
-        vec2 q = vP - vec2(0., -.45);
+        vec2 q = vP - vec2(0., -.2);
         float d = length(q * vec2(.8, 1.));
-        float pool = smoothstep(1.75, .1, d);
+        float pool = smoothstep(2.1, .1, d);
         float stone = .55 + .45 * n(vP * 5.) * n(vP * 17. + 3.) + .1 * n(vP * 60.);
         vec2 tile = abs(fract(mat2(.7071,-.7071,.7071,.7071) * vP / .52) - .5);
         float seam = smoothstep(.485, .497, max(tile.x, tile.y));
@@ -54,11 +54,11 @@ export function buildStage(renderer, scene) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` } });
-  mirror.rotation.x = -Math.PI / 2;
+  mirror.rotation.x = -Math.PI / 2; mirror.position.z = PLINTH.z;
   scene.add(mirror);
   // shadows lie on the floor as a dark veil
-  const veil = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40), new THREE.ShadowMaterial({ opacity: 0.62 }));
-  veil.rotation.x = -Math.PI / 2; veil.position.y = 0.002; veil.receiveShadow = true;
+  const veil = new THREE.Mesh(new THREE.CircleGeometry(PLINTH.r, 60), new THREE.ShadowMaterial({ opacity: 0.62 }));
+  veil.rotation.x = -Math.PI / 2; veil.position.set(0, 0.002, PLINTH.z); veil.receiveShadow = true;
   scene.add(veil);
 
   // ── the light can be seen in the dust
@@ -79,17 +79,10 @@ export function buildStage(renderer, scene) {
   dust.frustumCulled = false;
   scene.add(dust);
 
-  // ── a round stool with a velvet seat
-  const b = new Batch();
-  b.at(new THREE.CylinderGeometry(0.165, 0.165, 0.035, 36), '#0c0b10', 0, 0.415, 0);
-  b.at(new THREE.CylinderGeometry(0.155, 0.163, 0.045, 36), '#4a0b1c', 0, 0.452, 0);
-  b.at(new THREE.TorusGeometry(0.165, 0.005, 6, 40), '#8a6a38', 0, 0.433, 0, Math.PI / 2);
-  b.at(new THREE.CylinderGeometry(0.022, 0.03, 0.3, 14), '#0c0b10', 0, 0.26, 0);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.6; b.at(new THREE.CapsuleGeometry(0.013, 0.17, 4, 8).rotateX(-1.02).rotateY(a), '#0c0b10', Math.sin(a) * 0.075, 0.075, Math.cos(a) * 0.075); b.at(new THREE.SphereGeometry(0.017, 10, 8), '#8a6a38', Math.sin(a) * 0.15, 0.018, Math.cos(a) * 0.15); }
-  const stool = b.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
+  const stool = buildBench(), setting = buildSetting(scene);
   scene.add(stool);
 
   return { mirror, dust, stool, key, back,
-    update(t, pixelRatio) { dust.material.uniforms.t.value = t; dust.material.uniforms.px.value = pixelRatio; },
+    update(t, pixelRatio, calm) { setting.update(t, calm); dust.material.uniforms.t.value = t; dust.material.uniforms.px.value = pixelRatio; },
     reflections(on) { mirror.material.uniforms.on.value = on ? 1 : 0; if (!on) mirror.onBeforeRender = () => {}; } };
 }
