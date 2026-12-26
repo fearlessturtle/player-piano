@@ -118,6 +118,7 @@ async function stand(quick) {
     g.z = lerp(0.64, 0.6, t);
     world.stage.stool.position.z = lerp(s0, 1.02, smooth(0.3, 0.9, t));
   }, id);
+  if (!quick) say('It was playing by itself from the start.', 7);
   await walk(1, id);
   world.gaze = 'visitor';
 }
@@ -171,11 +172,12 @@ function takeSeat() {
   if (mode === 'her' || (world && world.girl.state.up < 0.99)) stand(true);
   mode = 'you';
   relabel();
-  transport.stop();
+  // the piano goes on by itself until the visitor touches a key
+  if (!transport.roll) transport.load(SONATA);
   live = null; echo = false;
   labels();
   if (world) world.piano.letters.visible = true;
-  say(matchMedia('(hover: hover)').matches ? 'Click the keys, or use the letters on them. Then stop, and listen.' : 'Touch the keys. Then stop, and listen.', 8);
+  say(matchMedia('(hover: hover)').matches ? 'It will wait when you touch it. Click the keys, or use the letters on them.' : 'It will wait when you touch a key.', 8);
 }
 function leaveSeat(resume, quiet) {
   for (const k of [...down.keys()]) release(k);
@@ -183,7 +185,7 @@ function leaveSeat(resume, quiet) {
   live = null; echo = false;
   if (world) world.piano.letters.visible = false;
   relabel();
-  if (resume) transport.load(SONATA, quiet ? 5.5 : 1.4);
+  if (resume && transport.roll !== SONATA) transport.load(SONATA, quiet ? 5.5 : 1.4);
 }
 function press(by, m, v = 0.5) {
   if (m == null || m < 21 || m > 108 || down.get(by)?.m === m) return;
@@ -367,11 +369,11 @@ function build() {
     }
     transport.update();
     answer();
-    const playing = echo || mode !== 'you' ? transport.roll : live, pos = playing === live && live ? clock - live.since : transport.pos;
+    const playing = live && !echo ? live : transport.roll, pos = playing === live && live ? clock - live.since : transport.pos;
     on.clear();
     if (playing && playing === transport.roll) for (const n of playing.notes) { const d = pos - n.t; if (d >= 0 && d < Math.min(n.d * 0.94, n.d - 0.03)) on.set(n.m, n.v); }
     for (const h of down.values()) on.set(h.m, 0.5);
-    piano.update(dt, clock, on, playing, pos, calm);
+    piano.update(dt, clock, on, playing, pos, calm, mode === 'her' ? 0.75 : 1.25);
 
     // where she looks
     if (world.gaze === 'visitor') { eyes.copy(camera.position); if (mode === 'you') eyes.set(0, KEY_TOP, 0.1); else eyes.x += world.pointer.x * 0.9; eyes.y += world.pointer.y * 0.4; } else if (world.gaze === 'hands') eyes.set((girl.hands[0].x + girl.hands[1].x) / 2 + Math.sin(clock * 0.4) * 0.14, KEY_TOP, 0.12); else eyes.set(-0.3, 1.0, 1.6);

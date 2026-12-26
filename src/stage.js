@@ -21,8 +21,8 @@ export function buildStage(renderer, scene) {
   key.shadow.camera.near = 2; key.shadow.camera.far = 6.5;
   const back = new THREE.SpotLight('#8c9bff', 30, 9, 0.5, 0.8, 2);
   back.position.set(-2.4, 3.1, -1.7); back.target.position.set(-0.2, 0.9, 0.5);
-  const front = new THREE.SpotLight('#a9a4d6', 9, 8, 0.42, 1, 2); // so little that only the gilding answers
-  front.position.set(2.2, 1.5, 3.6); front.target.position.set(0, 0.6, 0);
+  const front = new THREE.SpotLight('#a9a4d6', 15, 8, 0.42, 1, 2); // just enough to find the grain of the wood
+  front.position.set(3.3, 1.6, 2.3); front.target.position.set(0, 0.6, 0);
   scene.add(key, key.target, back, back.target, front, front.target);
 
   // ── the floor: polished stone that forgets everything a few steps away

@@ -7,6 +7,8 @@ import { KEY_TOP, keyX, isBlack } from './piano.js';
 
 const SKIN = '#ece2dc', DARK = '#0b0a10', SATIN = '#100d16', WINE = '#4c0a1c', BRASS = '#a8803f', HAIR = '#0c0a11';
 const HIPS = 0, TORSO = 1, NECK = 2, HEAD = 3, UPPER = 4, FORE = 6, PALM = 8, FINGER = 10, KEYB = 40, GEAR = 41, BOOT = 43, BONES = 45;
+// The piano plays by itself from the first note on. Her fingers only follow it, this many seconds late.
+const LATE = 0.07;
 const UP_LEN = 0.245, FORE_LEN = 0.225;
 
 // lengths of the finger bones and where they start on the hand, thumb first (x is toward the thumb)
@@ -391,7 +393,7 @@ export function buildGirl(scene) {
       const best = [null, null, null, null, null], far = [9, 9, 9, 9, 9];
       if (roll && st.play > 0) for (const n of roll.notes) {
         if (n.h !== L || !n.f) continue;
-        let t = n.t - pos;
+        let t = n.t - pos + LATE;
         if (t < -roll.length / 2) t += roll.length;
         const over = -(t + n.d), dist = t > 0 ? t : over > 0 ? 0.25 + over * 2 : 0;
         if (dist < far[n.f - 1]) { far[n.f - 1] = dist; best[n.f - 1] = n; }
@@ -430,7 +432,8 @@ export function buildGirl(scene) {
         const n = best[i], reach = far[i];
         if (n && k < 0.5 && lift < 0.5) {
           piano.touch(n.m, v);
-          const down = on.has(n.m) && reach === 0;
+          const down = reach === 0;
+          v.y += 0.0025; // look closely: she never quite touches them
           if (!down) v.y += 0.004 + 0.017 * smooth(0, 0.35, reach);
           v.x += sgn * -0.001;
           tipGoal.lerp(v, 1 - smooth(0.5, 1.1, reach));

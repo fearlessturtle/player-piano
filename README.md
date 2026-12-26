@@ -1,6 +1,8 @@
 # The player piano
 
-A portfolio in the dark. A clockwork girl in a black gown plays a gothic piano. When she stands up, the piano goes on by itself, because it was never waiting for her: it reads a roll of punched paper, one of the oldest programs there are.
+A portfolio in the dark. A clockwork girl in a black gown sits at an old mechanical piano. When she stands up, the piano goes on, because it was playing by itself from the start: her fingers only followed the keys. It reads a roll of punched paper, one of the oldest programs there are.
+
+Behind its glass the machine really runs. Every note throws its own hammer at its own string, and a five-cylinder wind motor, the bellows and the wheels turn as long as the paper does.
 
 - **Every project is a paper roll.** The piano plays its title. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
 - **Punch your name** turns any word into a roll and makes a link to it.
@@ -34,6 +36,7 @@ All words, links and projects are in [`src/content.js`](src/content.js). Copy a 
 | `src/content.js` | Words and links |
 | `src/music.js` | The music, and how a word becomes a roll |
 | `src/audio.js` | The sound of the piano |
+| `src/works.js` | The machine behind the glass |
 | `src/piano.js`, `src/girl.js`, `src/stage.js` | The piano, the girl, the light and the floor |
 | `src/main.js` | What happens when |
 

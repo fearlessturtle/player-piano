@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Batch, canvas, lancet, v3, clamp, damp } from './kit.js';
+import { buildWorks } from './works.js';
 
-// A player piano built like the front of a cathedral. The middle of its keyboard is at x = 0,
+// An old player piano built like the front of a cathedral, with glass where the saints would be. The middle of its keyboard is at x = 0,
 // the pianist sits on the +z side, and all sizes are in meters.
 
 export const WHITE = 0.0235;
@@ -17,19 +18,45 @@ export const keyX = (m) => X[clamp(m, 21, 108)];
 export const KEY_TOP = 0.735;
 const FRONT = 0.2, LONG = 0.155, PIVOT = -0.12, DEEP = 0.032;
 
-const LACQUER = '#0c0b10', EDGE = '#17151d', GILT = '#8a6a38', IVORY = '#efe6d2';
+const LACQUER = '#8a5232', EDGE = '#6e3f26', GILT = '#86683a';
 export const WINDOW = { x: 0.165, y0: 0.93, y1: 1.235, bar: 1.06, z: -0.012 };
 
 export function buildPiano(scene) {
   const group = new THREE.Group();
   scene.add(group);
   const wood = new Batch(), gilt = new Batch(), matt = new Batch();
+  // old glass: it is seen only by what it mirrors, by its streaks and by its dust
+  const glass = new THREE.MeshStandardMaterial({ color: '#0a0a0c', roughness: 0.12, metalness: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, envMapIntensity: 0.55 });
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const plate = (shape, d, bevel = 0.004) => new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 8 });
 
+  // the grain of the wood runs along every part, at the same size everywhere
+  const plain = wood.add.bind(wood), size = v3();
+  wood.add = (g, color, matrix) => {
+    plain(g, color, matrix);
+    const part = wood.parts.at(-1), p = part.attributes.position, n = part.attributes.normal, uv = part.attributes.uv;
+    part.computeBoundingBox(); part.boundingBox.getSize(size);
+    const upright = size.y > size.x * 0.8 && size.y > size.z * 0.8, shift = (wood.parts.length * 0.37) % 1;
+    for (let i = 0; i < p.count; i++) {
+      const x = Math.abs(n.getX(i)) > 0.6 ? p.getZ(i) : p.getX(i), y = Math.abs(n.getY(i)) > 0.6 ? p.getZ(i) : p.getY(i);
+      uv.setXY(i, (upright ? x : y) * 1.7 + shift, (upright ? y : x) * 0.8 + shift);
+    }
+    return wood;
+  };
+
   // ── the case
   for (const s of [-1, 1]) {
-    wood.at(box(0.06, 1.3, 0.46), LACQUER, s * 0.73, 0.65, -0.2);
+    // the sides have windows too
+    const side = new THREE.Shape([[-0.43, 0], [0.03, 0], [0.03, 1.3], [-0.43, 1.3]].map((p) => new THREE.Vector2(...p)));
+    for (const [y, h, w] of [[0.13, 0.48, 0.3], [0.86, 0.36, 0.28]]) {
+      side.holes.push(lancet(THREE.Path, w, h, -0.2, y));
+      const line = lancet(THREE.Shape, w + 0.014, h + 0.013, -0.2, y - 0.006);
+      line.holes.push(lancet(THREE.Path, w, h, -0.2, y));
+      gilt.add(new THREE.ExtrudeGeometry(line, { depth: 0.004, bevelEnabled: false }), GILT, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(s * 0.7625 + 0.002, 0, 0));
+      const pane = new THREE.Mesh(new THREE.ShapeGeometry(lancet(THREE.Shape, w, h, -0.2, y)), glass);
+      pane.rotation.y = -Math.PI / 2; pane.position.x = s * 0.74; group.add(pane);
+    }
+    wood.add(new THREE.ExtrudeGeometry(side, { depth: 0.05, bevelEnabled: false }), LACQUER, new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(s * 0.735 + 0.025, 0, 0));
     wood.at(box(0.075, 0.26, 0.24), LACQUER, s * 0.695, 0.7, 0.12); // cheeks beside the keys
     gilt.at(box(0.077, 0.006, 0.242), GILT, s * 0.695, 0.833, 0.12);
     // clustered columns under the keyboard
@@ -50,18 +77,19 @@ export function buildPiano(scene) {
       gilt.at(new THREE.OctahedronGeometry(0.014), GILT, s * x, y + 0.14 + h, -0.04);
     }
   }
-  wood.at(box(1.42, 1.3, 0.03), LACQUER, 0, 0.65, -0.41);
+  wood.at(box(1.42, 1.3, 0.03), '#3a2114', 0, 0.65, -0.41);
   wood.at(box(1.46, 0.1, 0.46), LACQUER, 0, 0.05, -0.2);
-  wood.at(box(1.36, 0.07, 0.6), LACQUER, 0, 0.665, -0.08); // key bed
+  wood.at(box(1.36, 0.07, 0.42), LACQUER, 0, 0.665, 0.0); // key bed
   wood.at(box(1.36, 0.045, 0.02), EDGE, 0, 0.7, FRONT + 0.014);
   gilt.at(box(1.36, 0.003, 0.021), GILT, 0, 0.7235, FRONT + 0.0145);
   wood.at(box(1.4, 0.05, 0.12), LACQUER, 0, 1.275, -0.02);
   gilt.at(box(1.42, 0.007, 0.135), GILT, 0, 1.303, -0.02);
   gilt.at(box(1.42, 0.004, 0.125), GILT, 0, 1.25, -0.02);
   wood.at(box(1.36, 0.075, 0.03), LACQUER, 0, 0.8, 0.022, -0.25); // fall board
-  wood.at(box(1.4, 1.2, 0.02), '#050508', 0, 0.65, -0.05);
   matt.at(box(1.5, 0.02, 0.44), LACQUER, 0, 1.302, -0.215); // lid
   for (const s of [-1, 1]) matt.at(box(0.047, 0.05, 0.19), LACQUER, s * 0.6345, 0.715, 0.108); // darkness behind the tracery
+
+  wood.at(box(1.4, 0.075, 0.02), LACQUER, 0, 0.848, -0.012);
 
   // ── panels with pointed windows
   const panel = (x, y, w, h, n, z) => {
@@ -69,19 +97,20 @@ export function buildPiano(scene) {
     const step = w / n;
     for (let i = 0; i < n; i++) {
       const cx = x - w / 2 + step * (i + 0.5);
-      shape.holes.push(lancet(THREE.Path, step * 0.72, h * 0.84, cx, y + h * 0.07));
-      const line = lancet(THREE.Shape, step * 0.76, h * 0.86, cx, y + h * 0.06);
-      line.holes.push(lancet(THREE.Path, step * 0.7, h * 0.825, cx, y + h * 0.075));
+      shape.holes.push(lancet(THREE.Path, step * 0.84, h * 0.88, cx, y + h * 0.055));
+      const line = lancet(THREE.Shape, step * 0.84 + 0.014, h * 0.88 + 0.013, cx, y + h * 0.055 - 0.006);
+      line.holes.push(lancet(THREE.Path, step * 0.84, h * 0.88, cx, y + h * 0.055));
       gilt.at(plate(line, 0.004, 0), GILT, 0, 0, z + 0.021);
-      // a slim shaft and a ring inside every window
-      wood.at(box(0.008, h * 0.6, 0.012), EDGE, cx, y + h * 0.37, z + 0.004);
-      gilt.at(new THREE.TorusGeometry(step * 0.13, 0.0035, 6, 18), GILT, cx, y + h * 0.7, z + 0.008);
+      const pane = new THREE.Mesh(new THREE.ShapeGeometry(lancet(THREE.Shape, step * 0.84, h * 0.88, cx, y + h * 0.055)), glass);
+      pane.position.z = z + 0.006; group.add(pane);
+      // small roses in the corners above the arches
+      for (const e of [-1, 1]) gilt.at(new THREE.TorusGeometry(0.012, 0.0028, 6, 16), GILT, cx + e * step * 0.4, y + h * 0.9, z + 0.02);
     }
     wood.at(plate(shape, 0.016), LACQUER, 0, 0, z);
   };
-  panel(-0.46, 0.87, 0.48, 0.375, 3, -0.02);
-  panel(0.46, 0.87, 0.48, 0.375, 3, -0.02);
-  panel(0, 0.1, 1.4, 0.53, 7, -0.02);
+  panel(-0.46, 0.87, 0.48, 0.375, 2, -0.02);
+  panel(0.46, 0.87, 0.48, 0.375, 2, -0.02);
+  panel(0, 0.1, 1.4, 0.53, 3, -0.02);
 
   // ── the window of the roll
   const W = WINDOW, frame = new THREE.Shape([[-0.22, 0.87], [0.22, 0.87], [0.22, 1.25], [-0.22, 1.25]].map((p) => new THREE.Vector2(...p)));
@@ -181,8 +210,19 @@ export function buildPiano(scene) {
   // pedals
   for (const x of [-0.07, 0, 0.07]) gilt.at(box(0.035, 0.008, 0.12), '#a57d40', x, 0.05, 0.07, 0.12);
 
-  const lacquer = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.1, envMapIntensity: 1.3 });
-  group.add(matt.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.2 })), wood.mesh(lacquer), gilt.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.6, envMapIntensity: 1.7 })));
+  const grain = canvas(512, 512, (g, w, h) => { // worn walnut: grain, scratches, dull patches
+    g.fillStyle = '#8d8078'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 520; i++) {
+      const x = Math.random() * w, d = Math.random();
+      g.strokeStyle = d < 0.62 ? `rgba(30,14,8,${0.08 + Math.random() * 0.3})` : `rgba(235,190,150,${Math.random() * 0.16})`; g.lineWidth = 0.6 + Math.random() * 2.6;
+      for (const o of [-w, 0, w]) { g.beginPath(); g.moveTo(x + o, -4); g.bezierCurveTo(x + o + Math.sin(i) * 14, h * 0.3, x + o - Math.sin(i) * 14, h * 0.7, x + o, h + 4); g.stroke(); }
+    }
+    for (let i = 0; i < 46; i++) { const x = Math.random() * w, y = Math.random() * h, r = 12 + Math.random() * 60, s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, i % 3 ? 'rgba(15,8,6,.36)' : 'rgba(225,175,130,.2)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(240,205,170,${0.1 + Math.random() * 0.25})`; g.lineWidth = 0.7; const x = Math.random() * w, y = Math.random() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 40); g.stroke(); }
+  });
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
+  const lacquer = new THREE.MeshStandardMaterial({ vertexColors: true, map: grain, bumpMap: grain, bumpScale: 0.6, roughness: 0.55, envMapIntensity: 0.8 });
+  group.add(matt.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.2 })), wood.mesh(lacquer), gilt.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.55, envMapIntensity: 1.3 })));
 
   // ── the keys
   const whiteGeo = box(WHITE - 0.0012, 0.02, LONG + 0.1).translate(0, KEY_TOP - 0.01, FRONT - (LONG + 0.1) / 2 - PIVOT);
@@ -195,7 +235,9 @@ export function buildPiano(scene) {
   for (let m = 21; m <= 108; m++) {
     const black = isBlack(m), mesh = black ? blacks : whites, i = black ? b++ : w++;
     keys[m] = { m, black, mesh, i, down: 0, held: false, glow: 0 };
-    mesh.setColorAt(i, tint.set(black ? '#0b0a0d' : IVORY));
+    // old ivory: no two keys have yellowed alike
+    keys[m].color = new THREE.Color(black ? '#0e0b0b' : '#e3d2ac').offsetHSL(0, 0, black ? 0 : ((m * 7919) % 13) * 0.006 - 0.045);
+    mesh.setColorAt(i, keys[m].color);
   }
   for (const k of [whites, blacks]) { k.receiveShadow = true; k.frustumCulled = false; group.add(k); }
   const M = new THREE.Matrix4(), R = new THREE.Matrix4(), hot = new THREE.Color('#ffb765');
@@ -216,6 +258,7 @@ export function buildPiano(scene) {
   group.add(light);
   const candle = [-1, 1].map((s) => { const l = new THREE.PointLight('#ff9a4a', 0.4, 3, 2); l.position.set(s * 0.62, 1.22, 0.2); group.add(l); return l; });
 
+  const works = buildWorks(group);
   let pulse = 0;
   const pressed = new Set();
   const SPEED = 0.075, col = new THREE.Color();
@@ -240,7 +283,7 @@ export function buildPiano(scene) {
       }
     },
     // `on` holds the keys that sound now: Map(midi → loudness)
-    update(dt, time, on, roll, pos, calm) {
+    update(dt, time, on, roll, pos, calm, shown = 1) {
       for (const k of Object.values(keys)) {
         const want = on.has(k.m) ? 1 : 0;
         if (want && !k.held) pulse = Math.min(1, pulse + on.get(k.m) * 0.5);
@@ -248,10 +291,11 @@ export function buildPiano(scene) {
         if (Math.abs(want - k.down) < 0.002 && k.down === want) continue;
         k.down = Math.abs(want - k.down) < 0.004 ? want : damp(k.down, want, want ? 45 : 22, dt);
         setKey(k);
-        k.mesh.setColorAt(k.i, tint.set(k.black ? '#0b0a0d' : IVORY).lerp(hot, k.down * (k.black ? 0.28 : 0.4)));
+        k.mesh.setColorAt(k.i, tint.copy(k.color).lerp(hot, k.down * (k.black ? 0.28 : 0.4)));
         k.mesh.instanceColor.needsUpdate = true;
       }
       pulse *= Math.exp(-dt * 1.9);
+      works.update(dt, time, keys, roll && !roll.live, shown, pulse);
       rose.material.color.setScalar(0.5 + pulse * 1.7);
       const flick = calm ? 1 : 1 + 0.06 * Math.sin(time * 9.1) + 0.05 * Math.sin(time * 14.7 + 1);
       light.intensity = 0.26 + pulse * 0.4;
