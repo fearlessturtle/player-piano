@@ -55,8 +55,8 @@ for s in(0,1):
         w0=sm(-.007,.009,(m-b[0])@d[0]);w1=sm(-.006,.006,(m-b[1])@(d[0]+d[1])/2);w2=sm(-.005,.005,(m-b[2])@(d[1]+d[2])/2)
         pal=W[h,7+s].copy();W[h,7+s]=pal*(1-w0);B=9+s*15+f*3
         W[h,B]=pal*w0*(1-w1);W[h,B+1]=pal*w0*w1*(1-w2);W[h,B+2]=pal*w0*w1*w2
-    if 0 not in poly: # this hand hides its thumb
-        b=A(B0[s][0]);poly[0]=[b+A([-sg*.02,-.03,.07])*u for u in(0,.42,.74,1)]
+    # the thumb starts farther back, at the side of the palm
+    b,t=[(A([.153,-.066,.402]),A([.112,-.092,.500])),(A([-.158,-.066,.430]),A([-.128,-.092,.532]))][s];poly[0]=[b+(t-b)*u+A([-sg*.010,.004,0])*np.sin(np.pi*u) for u in(0,.44,.76,1)]
     J.append(dict(S=SH[s],E=EL[s],W=WR[s],F=[poly[f] for f in range(5)]))
 body=~isarm
 hw=sm(.40,.56,y);dh=np.linalg.norm(P-A([-.05,.58,.09]),axis=1);hw=np.maximum(hw,1-sm(.13,.19,dh))
@@ -121,6 +121,14 @@ def turn(n,a,b): # rotate n by the rotation that takes a to b
     v=np.cross(a,b);c=(a*b).sum(1);k=1/np.maximum(1+c,.15);return n*c[:,None]+np.cross(v,n)+v*((v*n).sum(1)*k)[:,None]
 g0,g1,g2=gn(P),gn(Q),gn(full);nm=lambda a:a/(np.linalg.norm(a,axis=1)[:,None]+1e-12)
 N1=nm(turn(N,g0,g1));N2=nm(turn(N,g0,g2))
+# ── neighbouring fingers were sculpted as one piece, so they are cut off at the knuckles. src/hands.js builds new ones
+cut=np.full(n,9.)
+for s in(0,1):
+    f=A(J[s]['F'],float)[1:,0];k=np.argsort(f[:,0]);m=isarm&(x*(1-2*s)>.1)&(z>.3);cut[m]=np.interp(x[m],f[k,0],f[k,2])+.002
+T=T[~(z>cut)[T].all(1)];e=np.where(z>cut)[0] # the edge of the palm is drawn back to an even line
+Q[e,2]=cut[e]*K;stand[e,2]=cut[e]*K;full[e,2]=cut[e]*K
+for s in(0,1):W[:,7+s]+=W[:,9+15*s:24+15*s].sum(1)
+W[:,9:]=0
 o=np.argsort(-W,axis=1)[:,:4];w=np.take_along_axis(W,o,1);w/=w.sum(1)[:,None]
 jt=lambda p:[round(float(v),5) for v in seat(A([p],float))[0]]
 info=dict(waist=HWA,rise=D,joints=[dict(S=jt(j['S']),E=jt(j['E']),W=jt(j['W']),F=[[jt(q) for q in f] for f in j['F']]) for j in J],neck=jt((-.02,.45,.02)),bones=nb)

@@ -54,7 +54,7 @@ A visitor punches a name and presses **Hang it on the wall**. That opens a fille
 | `src/music.js` | The music, and how a word becomes a roll |
 | `src/audio.js` | The sound of the piano |
 | `src/piano.js`, `src/works.js` | The piano, and the machine behind its glass |
-| `src/girl.js` | How the girl moves |
+| `src/girl.js`, `src/hands.js` | How the girl moves, and her fingers |
 | `src/stage.js`, `src/setting.js` | The light and the floor, and what stands around them |
 | `src/models.js`, `public/models/` | The sculptures and how they are loaded |
 | `tools/` | How the sculptures were cut, slimmed and given joints |

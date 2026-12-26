@@ -22,6 +22,6 @@ export function pack(out,meshes,extra={}){
   let h=Buffer.from(JSON.stringify(head));h=Buffer.concat([h,Buffer.alloc((4-h.length%4)%4,32)]);const l=Buffer.alloc(4);l.writeUInt32LE(h.length);
   fs.writeFileSync(out,Buffer.concat([l,h,...bufs.map(b=>Buffer.from(b.buffer,b.byteOffset,b.length))]));console.log(out,fs.statSync(out).size,head.meshes.map(m=>m.name+':'+m.t/3).join(' '));
 }
-const D='/home/user/player-piano/public/models/';fs.mkdirSync(D,{recursive:true});
+const D='../public/models/';fs.mkdirSync(D,{recursive:true});
 if(process.argv[2]!='g')pack(D+'piano.bin',['body','rotor','g1','g2','g3','g4','sl','sr'].map(n=>({name:n,base:'q_'+n})).concat({name:'angel',base:'an'}));
 if(process.argv[2]!='p')pack(D+'girl.bin',[{name:'girl',base:'G',skin:1,delta:1,lace:1},{name:'veil',base:'V',skin:1}],JSON.parse(fs.readFileSync('rig.json')));

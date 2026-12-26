@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { rim, v3, clamp, smooth, damp } from './kit.js';
-import { KEY_TOP, keyX, isBlack } from './piano.js';
+import { buildHands, FINGER, PALM } from './hands.js';
+import { KEY_TOP, keyX } from './piano.js';
 
 // The pianist: an automaton in a white lace gown and veil. She faces +z in her own space, and +x is her left.
 // She was sculpted sitting down. Her joints were found in the sculpture; the gown has a second shape in which it falls to the floor.
 
-const ROOT = 0, TORSO = 1, HEAD = 2, UPPER = 3, FORE = 5, PALM = 7, FINGER = 9;
+const ROOT = 0, TORSO = 1, HEAD = 2, UPPER = 3, FORE = 5;
 // The piano plays by itself from the first note on. Her fingers only follow it, this many seconds late.
 const LATE = 0.07;
 // in the sculpture she looks a little down and to her right
@@ -88,7 +89,8 @@ export function buildGirl(scene, model) {
   mesh.bind(skeleton, new THREE.Matrix4());
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.userData.girl = true;
   scene.add(mesh);
-  const body = [mesh]; // she and the two sides of her veil
+  const body = [mesh, ...buildHands(skeleton, still, J)]; // she, her fingers and the two sides of her veil
+  scene.add(...body.slice(1));
 
   // ── the veil: a net so thin that her face shows through, sprigs on it, and a heavy flowered edge
   const tulle = (side, order) => {
@@ -116,7 +118,7 @@ export function buildGirl(scene, model) {
   tulle(THREE.BackSide, 2); tulle(THREE.FrontSide, 3);
 
   // ── the pose
-  const hands = [0, 1].map((side) => ({ side, sgn: side ? -1 : 1, x: side ? 0.16 : -0.22, z: 0.32, wrist: v3(), f: v3(0, 0, -1), u: v3(0, 1, 0), tips: arms[side].fingers.map(() => v3()), press: 0, ready: false }));
+  const hands = [0, 1].map((side) => ({ side, sgn: side ? -1 : 1, x: side ? 0.16 : -0.22, z: 0.32, wrist: v3(), f: v3(0, 0, -1), u: v3(0, 1, 0), tips: arms[side].fingers.map(() => v3()), ends: arms[side].fingers.map(() => v3()), press: 0, ready: false }));
   const S = v3(), El = v3(), T = v3(), K = v3(), J1 = v3(), J2 = v3(), pole = v3(), fwd = v3(), headPos = v3(), back = v3(), across = v3(), sway = v3(), vel = v3(), last = v3(), v = v3(), tipGoal = v3();
   const st = { x: 0, z: 0.64, yaw: Math.PI, up: 0, play: 1, lift: 0, secret: 1, walk: 0, phase: 0, look: v3(0, KEY_TOP, 0.12), lookYaw: 0, lookPitch: 0 };
 
@@ -163,10 +165,10 @@ export function buildGirl(scene, model) {
         const over = -(t + n.d), dist = t > 0 ? t : over > 0 ? 0.25 + over * 2 : 0;
         if (dist < far[n.f - 1]) { far[n.f - 1] = dist; best[n.f - 1] = n; }
         const w = Math.exp(-dist * 4.5);
-        sum += w; wx += w * (keyX(n.m) - sgn * arm.fingers[n.f - 1].reach); wz += w * (isBlack(n.m) ? 1 : 0);
+        sum += w; wx += w * (keyX(n.m) - sgn * arm.fingers[n.f - 1].reach); wz += w * (piano.touch(n.m, v).z + arm.fingers[n.f - 1].tip.z);
         if (dist === 0) hit = Math.max(hit, 1 - clamp(-t * 5));
       }
-      if (sum > 1e-3) { h.x = damp(h.x, wx / sum, 9, dt); h.z = damp(h.z, 0.318 - 0.045 * (wz / sum), 6, dt); }
+      if (sum > 1e-3) { h.x = damp(h.x, wx / sum, 9, dt); h.z = damp(h.z, clamp(wz / sum, 0.24, 0.36), 6, dt); }
       h.press = damp(h.press, hit, 18, dt);
       const lift = smooth(0, 1, st.lift);
       // on the keys
@@ -192,9 +194,10 @@ export function buildGirl(scene, model) {
         K.copy(f.from).applyMatrix4(HW);
         tipGoal.copy(f.tip).applyMatrix4(HW);
         const n = best[i], reach = far[i];
+        if (k < 0.5) tipGoal.y = Math.max(tipGoal.y, KEY_TOP + 0.024); // a finger with nothing to play waits above the keys
         if (n && k < 0.5 && lift < 0.5) {
           piano.touch(n.m, v);
-          v.y += 0.004 * (1 - st.secret); // once the secret is out, look closely: she never quite touches them
+          v.y += 0.0045 + 0.004 * (1 - st.secret); // once the secret is out, look closely: she never quite touches them
           if (reach !== 0) v.y += 0.004 + 0.02 * smooth(0, 0.35, reach);
           tipGoal.lerp(v, 1 - smooth(0.5, 1.1, reach));
         }
@@ -203,11 +206,20 @@ export function buildGirl(scene, model) {
         if (h.tips[i].distanceTo(tipGoal) > 0.12) h.tips[i].copy(tipGoal);
         // a finger spreads only so far from the hand
         T.copy(h.tips[i]).sub(K);
-        const side2 = T.dot(across), most = len * 0.42;
+        const side2 = T.dot(across), most = len * [0.5, 0.32, 0.28, 0.28, 0.42][i];
         if (Math.abs(side2) > most) T.addScaledVector(across, Math.sign(side2) * most - side2);
         if (T.length() > len * 0.97) T.setLength(len * 0.97);
         if (T.length() < len * 0.6) T.setLength(len * 0.6);
-        T.add(K);
+        h.ends[i].copy(T.add(K));
+      });
+      // fingers do not cross: the one that is not playing makes room
+      for (const i of [1, 2, 3, 2, 1]) {
+        const a = h.ends[i], b = h.ends[i + 1], row = Math.sign(arm.fingers[4].from.x - arm.fingers[1].from.x), gap = 0.0165 - v.copy(b).sub(a).dot(across) * row;
+        if (gap > 0) far[i] > far[i + 1] ? a.addScaledVector(across, -gap * row) : b.addScaledVector(across, gap * row);
+      }
+      arm.fingers.forEach((f, i) => {
+        const [a, b, c] = f.l;
+        K.copy(f.from).applyMatrix4(HW); T.copy(h.ends[i]);
         if (i) pole.copy(back); else pole.copy(back).multiplyScalar(0.55).addScaledVector(across, -sgn * 0.85);
         bend(K, T, a, (b + c) * 0.96, pole, J1);
         bend(J1, T, b, c, pole, J2);

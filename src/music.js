@@ -41,7 +41,7 @@ function sonata() {
     triplets.split('|').forEach((g, q) => g.split(' ').forEach((s, i) => {
       const m = pitch(s), t = (q + i / 3) * beat;
       if (melody.some(([p, at, len]) => pitch(p) === m && t >= at * beat - 0.01 && t < (at + len) * beat)) return;
-      notes.push({ t: t0 + t, d: beat * 0.36, m, v: 0.27 + (i === 0 ? 0.04 : 0) + 0.02 * Math.sin(bar * 3 + q), h: 'R', f: i + 1 });
+      notes.push({ t: t0 + t, d: beat * 0.36, m, v: 0.27 + (i === 0 ? 0.04 : 0) + 0.02 * Math.sin(bar * 3 + q), h: 'R', f: [1, 2, 4][i] });
     }));
     for (const [p, at, len] of melody) notes.push({ t: t0 + at * beat, d: len * beat * 0.95, m: pitch(p), v: 0.52, h: 'R', f: 5 });
   });

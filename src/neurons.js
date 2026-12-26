@@ -10,7 +10,7 @@ const BEAT = 60 / 55, STEP = BEAT / 3, BAR = 12;
 
 // ── what the culture played, before its lessons and after them
 export function cells(when) {
-  const notes = data.takes[when].map((f) => ({ t: f.time_s, d: STEP * 0.95, m: data.keys[f.key], v: 0.42, h: 'R', f: (f.step % 3) + 1, spikes: f.spikes }));
+  const notes = data.takes[when].map((f) => ({ t: f.time_s, d: STEP * 0.95, m: data.keys[f.key], v: 0.42, h: 'R', f: [1, 2, 4][f.step % 3], spikes: f.spikes }));
   return { id: 'cells', when, notes, length: data.takes[when].length * STEP + 1.6 };
 }
 
@@ -48,7 +48,7 @@ export function compose(bars = 16, freedom = 1.5, random = Math.random) {
     if (tune[s]) sung.push({ t: t * STEP, d: Math.min(until(2, t), 3 * BEAT) * 0.95, m: tune[s], v: 0.5, h: 'R', f: 5 });
   });
   music.forEach(([h], t) => {
-    const n = { t: t * STEP, d: STEP * 1.08, m: hand[h], v: t % 3 ? 0.27 : 0.31, h: 'R', f: (t % 3) + 1 };
+    const n = { t: t * STEP, d: STEP * 1.08, m: hand[h], v: t % 3 ? 0.27 : 0.31, h: 'R', f: [1, 2, 4][t % 3] };
     if (!sung.some((s) => s.m === n.m && n.t >= s.t - 0.01 && n.t < s.t + s.d)) notes.push(n);
   });
   return { id: 'dream', notes: [...notes, ...sung].sort((a, b) => a.t - b.t), length: bars * BAR * STEP };
