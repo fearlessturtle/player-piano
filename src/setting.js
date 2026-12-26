@@ -128,9 +128,8 @@ export function buildSetting(scene) {
   candle(lx, 0.03, lz, 0.085, 0.022);
   for (const [x, z, h] of [[-1.4, 0.06, 0.13], [-1.47, 0.17, 0.08], [1.3, 0.14, 0.12], [1.39, 0.25, 0.07]]) { cup(x, 0.03, z, 1.2); candle(x, 0.045, z, h, 0.024); }
 
-  // ── old books on the lid and on the floor
+  // ── old books on the floor
   const book = (x, y, z, w, d, h, ry, c) => { const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); dark.add(box(w, h * 0.16, d).translate(0, h * 0.08, 0), c, m); dark.add(box(w, h * 0.16, d).translate(0, h * 0.92, 0), c, m); dark.add(box(0.008, h, d).translate(-w / 2 + 0.004, h / 2, 0), c, m); dark.add(box(w - 0.014, h * 0.7, d - 0.012).translate(0.002, h / 2, 0), '#a08a66', m); for (const q of [-0.3, 0, 0.3]) brass.add(box(0.0035, h * 1.02, 0.006).translate(-w / 2 - 0.001, h / 2, q * d), GOLD, m); };
-  book(0.34, 1.294, -0.25, 0.19, 0.25, 0.034, 1.5, '#2a1512'); book(0.345, 1.328, -0.25, 0.17, 0.23, 0.028, 1.7, '#171a24'); book(0.34, 1.356, -0.25, 0.15, 0.2, 0.024, 1.42, '#2b2013');
   book(0.98, 0, 0.86, 0.19, 0.25, 0.042, 0.5, '#2a1512'); book(0.985, 0.042, 0.86, 0.17, 0.22, 0.034, 0.8, '#1b1712');
 
   // ── white roses

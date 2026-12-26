@@ -6,13 +6,14 @@ import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
 import { machine, lines, questions, me } from './content.js';
-import { SONATA, punch, turnOver, throwDice, dream, midi } from './music.js';
+import { SONATA, punch, turnOver, throwDice, midi } from './music.js';
 import { t, ui, lang, setLang } from './words.js';
 import { Piano, Transport } from './audio.js';
 import { loadModels } from './models.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
+import { buildNeurons, cells, compose } from './neurons.js';
 import { buildTubule } from './tubule.js';
 import { buildWall, visit, leave, names } from './visitors.js';
 import { $, el, dress, machineSheet, secretSheet, punchSheet, runTape } from './ui.js';
@@ -82,7 +83,9 @@ const DEEDS = {
   visit: () => tour(),
   same: () => transport.load(SONATA, 0.4),
   chance: () => transport.load(throwDice(SONATA), 0.4),
-  dream: () => transport.load(dream(), 0.4),
+  dream: () => transport.load(compose(), 0.4),
+  before: () => wakeUp('before'),
+  after: () => wakeUp('after'),
   keep() { // what plays now, as a file
     const roll = transport.roll ?? SONATA, url = URL.createObjectURL(new Blob([midi(roll)], { type: 'audio/midi' }));
     el('a', { href: url, download: `the-conscious-machine-${roll.id}.mid` }).click();
@@ -99,6 +102,11 @@ const DEEDS = {
     takeSeat();
   },
 };
+function wakeUp(when = 'after') { // the culture plays, and then it sleeps again
+  const roll = cells(when);
+  transport.load(roll, 0.6);
+  setTimeout(() => { if (transport.roll === roll) { transport.load(SONATA, 1); if (!sheet) say(ui.asleep, 6); } }, (roll.length + 0.4) * 1000);
+}
 function openPunch(word = '') {
   openSheet('punch', punchSheet(word, { names, play: (w) => transport.load(punch(w), 0.5), hang: (w) => { leave(w); world?.wall.set(names()); } }), word ? punch(word) : null);
   if (matchMedia('(hover: hover)').matches) $('#word').focus({ preventScroll: true });
@@ -134,7 +142,7 @@ function speak(text, show) {
   });
   talk.firstElementChild.textContent = t(text);
   talk.scrollTop = 0;
-  talk.lastElementChild.replaceChildren(...offers.filter(Boolean), ...questions.map((q) => b(q.ask, () => { talk.q = q; speak(q.answer, q.show); transport.load(q.dream ? dream() : punch(q.word), 0.7); })), b(ui.enough, () => { hush(); $('#ask').focus({ preventScroll: true }); }, 'enough'));
+  talk.lastElementChild.replaceChildren(...offers.filter(Boolean), ...questions.map((q) => b(q.ask, () => { talk.q = q; speak(q.answer, q.show); q.cells ? wakeUp() : transport.load(q.dream ? compose() : punch(q.word), 0.7); })), b(ui.enough, () => { hush(); $('#ask').focus({ preventScroll: true }); }, 'enough'));
 }
 function ask(text = ui.askTitle) {
   endTour();
@@ -260,7 +268,7 @@ async function tour() {
     async lift() { world.close = true; world.girl.state.secret = 0; await tween(1.5, (t) => { world.girl.state.lift = smooth(0, 1, t); }, id); },
     glass: () => dip(id, () => { mode = 'self'; relabel(); put(false); world.girl.show(false); shown = 'glass'; }),
     mind: () => dip(id, () => { world.girl.show(true); shown = 'mind'; }),
-    dream: () => transport.load(dream(), 1.2),
+    dream: () => transport.load(compose(), 1.2),
     dark: () => { night = 1; },
   };
   document.body.classList.add('touring');
@@ -412,7 +420,7 @@ async function build() {
   const three = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
   const stage = buildStage(renderer, three), piano = buildPiano(three, models.piano), girl = buildGirl(three, models.girl);
   stage.stool.position.set(0, 0, SEATED);
-  const wall = buildWall(three), tubule = buildTubule(three);
+  const wall = buildWall(three), tubule = buildTubule(three), neurons = buildNeurons(three);
   wall.set(names());
   document.fonts?.load("500 44px Grenze").then(() => wall.set(names()));
 
@@ -440,6 +448,7 @@ async function build() {
     you: { az: 0, pol: 0.86, dist: 1.6, at: v3(0, 0.69, 0.07) },
     player: { az: -0.8, pol: 1.33, dist: 5, at: v3(0.02, 0.74, 0.25) }, hands: { az: -1.52, pol: 1.08, dist: 1.3, at: v3(0, 0.7, 0.3) }, face: { az: -1.86, pol: 1.4, dist: 1.6, at: v3(0, 1.08, 0.4) },
     glass: { az: 0.24, pol: 1.42, dist: 2.1, at: v3(0, 0.98, 0) }, mind: { az: 0.3, pol: 1.42, dist: 3.6, at: v3(-0.48, 1.3, 0.15) }, eyes: { az: 0.5, pol: 1.5, dist: 2.1, at: v3(-0.9, 1.5, 0.36) }, whole: { az: 0.1, pol: 1.4, dist: 7.4, at: v3(-0.2, 0.95, 0) },
+    jar: { az: 0.3, pol: 1.44, dist: 1.25, at: v3(0.3, 1.4, -0.23) },
     read: { az: 0.36, pol: 1.36, dist: 5.7, at: v3(-0.3, 0.86, 0.1) },
   };
   const cam = { ...VIEWS.her, at: VIEWS.her.at.clone(), side: 0, high: 0 }, own = { az: 0, pol: 0, zoom: 1 };
@@ -474,8 +483,8 @@ async function build() {
   const under = (e) => {
     aim(e);
     herBox.position.set(girl.state.x, 0.75, girl.state.z); herBox.updateMatrixWorld();
-    const h = ray.intersectObjects([herBox, caseBox, ...wall.strips])[0];
-    return h ? (h.object === herBox ? 'her' : h.object === caseBox ? 'piano' : h.object.userData.name) : null;
+    const h = ray.intersectObjects([herBox, caseBox, neurons.glass, ...wall.strips])[0];
+    return h ? (h.object === neurons.glass ? 'cells' : h.object === herBox ? 'her' : h.object === caseBox ? 'piano' : h.object.userData.name) : null;
   };
   const touches = new Map();
   let moved = 0, spread = 0;
@@ -514,7 +523,8 @@ async function build() {
     const what = under(e);
     if (mode === 'you') return;
     if (what === 'piano' && !sheet) takeSeat();
-    if (what && what !== 'her' && what !== 'piano' && !sheet) { // a visitor's roll
+    if (what === 'cells') { if (!sheet) { hush(true); if (mode === 'her') stand(true); say(ui.awake, 8); } wakeUp(); }
+    if (what && !['her', 'piano', 'cells'].includes(what) && !sheet) { // a visitor's roll
       hush(true);
       const roll = punch(what);
       transport.load(roll, 0.5);
@@ -552,6 +562,7 @@ async function build() {
     piano.update(dt, clock, on, playing, pos, calm, (shown && girl.state.secret ? 0.35 : mode === 'her' ? 0.75 : 1.25) + world.dark * 0.9);
     world.dark = damp(world.dark, night, 1.1, dt);
     wall.update(clock, calm);
+    neurons.update(dt, clock, playing, pos);
     tubule.update(dt, clock, (sheet === machine.id || shown === 'mind' || shown === 'eyes' || shown === 'whole') && girl.state.up > 0.9 && spot > 0.95, on, girl.headPos, calm);
 
     // where she looks
@@ -587,7 +598,7 @@ async function light() {
   }
   let before = 0;
   const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
-  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, tour, midi, dream, ask, turn, press, release, SONATA, say };
+  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, tour, midi, compose, cells, ask, turn, press, release, SONATA, say };
   if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
 }
 const eye = v3();

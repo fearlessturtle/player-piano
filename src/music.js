@@ -95,54 +95,6 @@ export function throwDice(roll, bar = (4 * 60) / 55) {
 // ── The other side of a roll: the same holes, read from the end.
 export const turnOver = ({ notes, length }) => ({ id: 'back', length, notes: notes.map((n) => ({ ...n, t: Math.max(0, length - n.t - n.d) })).sort((a, b) => a.t - b.t) });
 
-// ── A dream of a roll. The piano counts what follows what in the notes it knows: which harmony comes after
-//    which bass, which finger after which two, which melody note after which. Then it walks through those
-//    counts at random and writes bars that nobody wrote. This is a Markov chain, the simplest kind of
-//    machine that learns: it has no idea what it is doing, and that is the point.
-export function dream(roll = SONATA, bars = 16, random = Math.random) {
-  const beat = 60 / 55, half = 2 * beat, any = (a) => a[Math.floor(random() * a.length)];
-  const learn = (list, back) => { // what came after the last `back` things
-    const seen = new Map();
-    list.forEach((x, i) => { const k = Array.from({ length: back }, (_, b) => list.at((i - back + b) % list.length)).join(); seen.set(k, [...(seen.get(k) ?? []), x]); });
-    return seen;
-  };
-  // what it hears: half bars of harmony, the fingers of the triplets, and the tune
-  const tune = roll.notes.filter((n) => n.f === 5 && n.h === 'R');
-  const halves = Array.from({ length: Math.round(roll.length / half) }, (_, i) => {
-    const here = roll.notes.filter((n) => n.t >= i * half - 0.01 && n.t < (i + 1) * half - 0.01);
-    const before = roll.notes.filter((n) => n.h === 'L' && n.t <= i * half + 0.01), last = before.at(-1).t;
-    const bass = before.filter((n) => Math.abs(n.t - last) < 0.01).map((n) => n.m), hand = here.filter((n) => n.h === 'R' && n.f < 5);
-    return { bass, chord: [...new Set(hand.map((n) => n.m))].sort((a, b) => a - b), hand: hand.map((n) => n.f) };
-  });
-  const roots = halves.map((x) => x.bass[0] % 12), after = learn(halves.map((_, i) => i), 0).get('');
-  const next = (root) => any(after.filter((i) => roots.at(i - 1) === root));
-  const fingers = learn(halves.flatMap((x) => x.hand), 2), steps = learn(tune.map((_, i) => i), 1);
-  // what it makes of it
-  const notes = [], sung = [];
-  let root = roots[0], f = [2, 3], at = any(Object.keys(tune).map(Number)), free = 2 * half;
-  for (let i = 0; i < bars * 2; i++) {
-    const t0 = i * half, ending = i > bars * 2 - 3, { bass, chord } = halves[i === 0 || ending ? 0 : next(root)];
-    root = bass[0] % 12;
-    bass.forEach((m, k) => notes.push({ t: t0, d: half * 0.97, m, v: 0.44, h: 'L', f: k === 0 ? 5 : k === bass.length - 1 ? 1 : 2 }));
-    while (free < t0 + half - 0.01 && !ending) { // the tune goes on, bent to the harmony under it
-      at = any(steps.get(String((at - 1 + tune.length) % tune.length)) ?? [at]);
-      if (random() < 0.45) at = any(tune.map((_, k) => k).filter((k) => tune[k].m === tune[at].m)); // the same note, met somewhere else
-      const n = tune[at], tones = [...chord, ...chord.map((m) => m + 12)].filter((m) => m > 62), m = tones.reduce((a, b) => (Math.abs(b - n.m) < Math.abs(a - n.m) ? b : a));
-      sung.push({ t: free, d: n.d, m, v: 0.5, h: 'R', f: 5 });
-      free += Math.max(beat / 4, Math.round((n.d / 0.95 / beat) * 4) * (beat / 4));
-      if (random() < 0.18) free += beat; // it breathes, because the sonata does
-      at = (at + 1) % tune.length;
-    }
-    for (let k = 0; k < 6; k++) {
-      const finger = any(fingers.get(f.join()) ?? [1, 2, 3]);
-      f = [f[1], finger];
-      notes.push({ t: t0 + (k * beat) / 3, d: beat * 0.36, m: chord[Math.min(finger, chord.length) - 1], v: 0.28 + (k % 3 ? 0 : 0.04), h: 'R', f: finger });
-    }
-  }
-  const quiet = notes.filter((n) => n.h === 'L' || !sung.some((s) => s.m === n.m && n.t >= s.t - 0.01 && n.t < s.t + s.d));
-  return { id: 'dream', notes: [...quiet, ...sung].sort((a, b) => a.t - b.t), length: bars * 4 * beat };
-}
-
 // ── Any roll as a standard MIDI file, for a real piano or another program.
 export function midi({ notes }) {
   const TICKS = 480, tick = (s) => Math.round(s * (55 / 60) * TICKS), out = [];

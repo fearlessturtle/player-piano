@@ -52,11 +52,11 @@ const words = (s) => [el('h3', { textContent: t(s.title) }), quote(s.quote), ...
 const ending = () => [el('p', { className: 'lead', textContent: t(machine.end) }), el('h3', { textContent: t(ui.sources) }), el('ul', { className: 'sources' }, ...machine.sources.map((s) => el('li', {}, link(s.url, t(s.label)))))];
 const opening = () => [...head(machine, machine.nav), el('p', { className: 'field', textContent: t(machine.field) }), para(machine.about)];
 
-export function machineSheet({ visit, same, chance, dream, keep, keyboard }) {
+export function machineSheet({ visit, same, chance, dream, before, after, keep, keyboard }) {
   const b = (label, onclick, className = '') => el('button', { type: 'button', textContent: t(label), onclick, className });
   return [tape(machine.title), ...opening(), ...machine.sections.flatMap((s) => [...words(s),
     s.tour && el('div', { className: 'go' }, b(ui.visit, visit, 'main')),
-    s.try && el('div', { className: 'go' }, b(ui.dream, dream, 'main'), b(ui.chance, chance), b(ui.same, same), b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
+    s.try && el('div', { className: 'go' }, b(ui.dream, dream, 'main'), b(ui.after, after), b(ui.before, before), b(ui.chance, chance), b(ui.same, same), b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
   ...ending()].filter(Boolean);
 }
 // the same words without the piano
