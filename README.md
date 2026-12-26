@@ -11,7 +11,7 @@ Behind its glass the machine really runs. The notes are streaks of light on a tu
 - **The text** says what this is about. It joins the player piano, the Orch-OR theory of consciousness and AI. A microtubule of light grows between the girl and the piano while you read.
 - **Let it dream.** A recurrent neural network, written from scratch in [NeuroScope](https://github.com/fearlessturtle/NeuroScope), composes in the browser. Any roll can be kept as a MIDI file, and a MIDI keyboard can play the piano.
 - **The neurons.** A simulated culture under a glass bell has learned four bars. When it does not play, it sleeps in slow waves. `python -m neuroscope piano -o src/neurons.json` makes both networks again.
-- **The exhibition.** [Twelve short scenes](https://fearlessturtle.github.io/player-piano/#exhibition) that begin with a girl at a piano and end with a question.
+- **The exhibition.** The site opens with it: twelve short scenes that begin with a girl at a piano and end with a question.
 - **The wall.** Visitors leave their names as rolls behind the piano.
 - **Read only.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has the words without the piano.
 - **English and Turkish.** The site starts in the language of the browser.

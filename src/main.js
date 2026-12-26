@@ -76,7 +76,6 @@ function pick(id) {
   if (id === 'exhibition') return tour();
   if (id !== machine.id) return;
   openSheet(id, machineSheet(DEEDS), punch(machine.title));
-  history.replaceState(null, '', `#${id}`);
   $('#close').focus({ preventScroll: true });
 }
 function start(roll) { // a button that plays is always heard, even if the sound was off
@@ -279,7 +278,6 @@ async function tour() {
     dark: () => { night = 1; },
   };
   document.body.classList.add('touring');
-  history.replaceState(null, '', '#exhibition');
   document.activeElement?.blur(); // so that the space bar turns the page
   shown = 'dark';
   say('', 0);
@@ -298,7 +296,7 @@ async function tour() {
     if (by) $('#caption').append(el('small', { textContent: t(by) }));
     await linger(seconds, id);
   }
-  if (shown && id === scene) pick(machine.id);
+  if (shown && id === scene) endTour();
 }
 async function dip(id, change) { // the picture goes dark, and something is different when it comes back
   document.body.classList.add('dip');
@@ -612,5 +610,8 @@ const eye = v3();
 light.done = light();
 
 const from = decodeURIComponent(location.hash.slice(1));
-if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else if (from === 'exhibition') light.done.then(tour); else if (from) pick(from);
+if (from.startsWith('say=')) openPunch(from.slice(4).slice(0, 18)); else {
+  if (from) history.replaceState(null, '', location.pathname + location.search);
+  light.done.then(() => { if (world && mode === 'her' && !sheet && !asking) tour(); }); // every visit begins with the exhibition
+}
 addEventListener('hashchange', () => { const h = decodeURIComponent(location.hash.slice(1)); if (h && h !== sheet) h === 'exhibition' ? shown || tour() : h.startsWith('say=') ? openPunch(h.slice(4)) : pick(h); });
