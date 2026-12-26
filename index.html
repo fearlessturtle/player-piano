@@ -19,26 +19,33 @@
   <h1></h1>
   <p id="line"></p>
   <p id="links"></p>
+  <p id="ways"><a id="quick" href="./quick.html"></a><button id="lang"></button></p>
 </header>
 
 <nav id="rolls" aria-label="Paper rolls"></nav>
 
 <p id="caption" role="status"></p>
 
-<button id="hear" hidden>Click anywhere to hear her play</button>
+<button id="hear" hidden></button>
+
+<section id="talk" aria-live="polite" hidden>
+  <p></p>
+  <div></div>
+</section>
 
 <div id="deeds">
   <button id="stand"></button>
-  <button id="seat">Play it yourself</button>
-  <button id="punch">Punch your name</button>
-  <button id="sound" aria-pressed="true">Sound on</button>
+  <button id="seat"></button>
+  <button id="ask"></button>
+  <button id="punch"></button>
+  <button id="sound" aria-pressed="true"></button>
 </div>
 
 <aside id="paper" role="dialog" aria-modal="false" aria-labelledby="paper-title" hidden>
-  <button id="close">Close</button>
+  <button id="close"></button>
   <div id="sheet"></div>
 </aside>
-<noscript>This site needs JavaScript. My projects are also at https://github.com/fearlessturtle</noscript>
+<noscript>This site needs JavaScript. The same words are at <a href="https://github.com/fearlessturtle">github.com/fearlessturtle</a>.</noscript>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

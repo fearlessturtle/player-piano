@@ -1,81 +1,94 @@
-import { me, rolls, cv } from './content.js';
+import { me, rolls, cv, about } from './content.js';
 import { bits, plain, SLOT } from './music.js';
+import { t, ui } from './words.js';
 
 export const $ = (s) => document.querySelector(s);
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
+export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(Boolean)); return e; };
 const holes = (ch) => bits(ch).map((b) => el('i', { className: b ? 'o' : '' }));
 
-export function dress({ pick, punch }) {
+// Writes every word that is always on the screen. It runs again when the language changes.
+export function dress({ pick, found }) {
   $('#who h1').textContent = me.name;
-  $('#line').textContent = me.line;
-  $('#links').append(...me.links.filter((l) => l.url).map((l) => el('a', { href: l.url, textContent: l.label, ...(l.url.startsWith('http') && { target: '_blank', rel: 'noopener' }) })));
-  for (const r of [...rolls, cv]) {
+  $('#line').textContent = t(me.line);
+  $('#links').replaceChildren(...me.links.filter((l) => l.url).map((l) => el('a', { href: l.url, textContent: t(l.label), ...(l.url.startsWith('http') && { target: '_blank', rel: 'noopener' }) })));
+  $('#rolls').replaceChildren(...[...rolls, about, cv, ...(found ? [{ id: 'back', title: '~', nav: ui.secret.title }] : [])].map((r) => {
     const mark = el('span', { className: 'mark' }, ...holes(plain(r.title)[0]));
     mark.setAttribute('aria-hidden', 'true');
-    const b = el('button', { onclick: () => pick(r.id) }, mark, r.nav ?? r.title);
+    const b = el('button', { onclick: () => pick(r.id) }, mark, t(r.nav) ?? r.title);
     b.dataset.id = r.id;
-    $('#rolls').append(b);
-  }
-  $('#punch').onclick = () => punch();
+    return b;
+  }));
+  $('#rolls').setAttribute('aria-label', t(ui.rolls));
+  for (const id of ['hear', 'ask', 'punch', 'close', 'quick']) $(`#${id}`).textContent = t(ui[id]);
+  $('#lang').textContent = t(ui.other);
 }
 
 // The title as the paper sees it: one column for a letter, seven rows for its bits.
 export function tape(word) {
-  const t = el('div', { className: 'tape' });
-  t.setAttribute('role', 'img');
-  t.setAttribute('aria-label', `${word}, punched as holes`);
-  t.append(...[...plain(word)].map((ch) => el('div', {}, ...holes(ch), el('b', { textContent: ch }))));
-  return t;
+  const e = el('div', { className: 'tape' });
+  e.setAttribute('role', 'img');
+  e.setAttribute('aria-label', t(ui.punched(word)));
+  e.append(...[...plain(word)].map((ch) => el('div', {}, ...holes(ch), el('b', { textContent: ch }))));
+  return e;
 }
-export function runTape(t, pos) {
+export function runTape(e, pos) {
   const at = Math.floor(pos / (8 * SLOT)), slot = Math.floor((pos - at * 8 * SLOT) / SLOT), key = `${at}.${slot}`;
-  if (t.dataset.at === key) return;
-  t.dataset.at = key;
-  t.querySelectorAll('.lit, .now').forEach((e) => e.classList.remove('lit', 'now'));
-  const col = pos >= 0 && t.children[at];
+  if (e.dataset.at === key) return;
+  e.dataset.at = key;
+  e.querySelectorAll('.lit, .now').forEach((x) => x.classList.remove('lit', 'now'));
+  const col = pos >= 0 && e.children[at];
   if (!col) return;
   col.classList.add('now');
   [...col.querySelectorAll('i')].slice(0, slot + 1).forEach((i) => i.classList.contains('o') && i.classList.add('lit'));
 }
 
 const link = (href, text, main) => href && el('a', { href, textContent: text, className: main ? 'main' : '', target: '_blank', rel: 'noopener' });
-export function projectSheet(r) {
-  return [
-    tape(r.title), el('h2', { id: 'paper-title', textContent: r.title }), el('p', { className: 'kind', textContent: r.kind }),
-    el('p', { className: 'lead', textContent: r.lead }), ...r.text.map((t) => el('p', { textContent: t })),
-    el('div', { className: 'go' }, link(r.open, `Open ${r.title}`, true), link(r.code, 'See the code')),
-    r.points.length && el('ul', {}, ...r.points.map((p) => el('li', { textContent: p }))),
-    el('p', { className: 'tech', textContent: `Made with ${r.tech}.` }),
-    ...r.images.map((i) => el('img', { src: i.src, alt: i.alt, loading: 'lazy' })),
-  ].filter(Boolean);
+const para = (x) => el('p', { textContent: t(x) });
+const list = (points) => points?.length > 0 && el('ul', {}, ...points.map((p) => el('li', { textContent: t(p) })));
+const head = (r, title = r.title) => [el('h2', { id: 'paper-title', textContent: title }), el('p', { className: 'kind', textContent: t(r.kind) }), el('p', { className: 'lead', textContent: t(r.lead) })];
+const reach = () => me.links.filter((l) => l.url).map((l) => link(l.url, t(l.label)));
+
+export const projectBody = (r) => [
+  ...r.text.map(para),
+  el('div', { className: 'go' }, link(r.open, t(ui.open(r.title)), true), link(r.code, t(ui.code))),
+  list(r.points),
+  el('p', { className: 'tech', textContent: t(ui.made(t(r.tech))) }),
+  ...r.images.map((i) => el('img', { src: i.src, alt: i.alt, loading: 'lazy' })),
+].filter(Boolean);
+export const aboutBody = () => about.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), s.text && para(s.text), list(s.points)]).filter(Boolean);
+export const cvBody = () => cv.sections.flatMap((s) => [el('h3', { textContent: t(s.title) }), el('dl', {}, ...s.rows.map(([a, b]) => el('div', {}, el('dt', { textContent: t(a) }), el('dd', { textContent: t(b) }))))]);
+
+export const projectSheet = (r) => [tape(r.title), ...head(r), ...projectBody(r)];
+export const aboutSheet = () => [tape(about.title), ...head(about, me.name), ...aboutBody(), el('div', { className: 'go' }, link(cv.file, t(ui.openCv), true), ...reach())];
+export const cvSheet = () => [tape(cv.title), ...head(cv, me.name), ...cv.text.map(para), el('div', { className: 'go' }, link(cv.file, t(ui.openCv), true), ...reach()), ...cvBody()];
+export function secretSheet(notes) {
+  const s = ui.secret;
+  return [el('h2', { id: 'paper-title', textContent: t(s.title) }), el('p', { className: 'kind', textContent: t(s.kind) }), el('p', { className: 'lead', textContent: t(s.lead) }), ...s.text.map(para), list(s.facts(notes))];
 }
-export function cvSheet() {
-  return [
-    tape(cv.title), el('h2', { id: 'paper-title', textContent: me.name }), el('p', { className: 'kind', textContent: cv.kind }),
-    el('p', { className: 'lead', textContent: cv.lead }), ...cv.text.map((t) => el('p', { textContent: t })),
-    el('div', { className: 'go' }, link(cv.file, 'Open my CV', true), ...me.links.filter((l) => l.url).map((l) => link(l.url, l.label))),
-    ...cv.sections.flatMap((s) => [el('h3', { textContent: s.title }), el('dl', {}, ...s.rows.map(([a, b]) => el('div', {}, el('dt', { textContent: a }), el('dd', { textContent: b }))))]),
-  ];
-}
-export function punchSheet(word, { play }) {
+
+export function punchSheet(word, { play, hang, names }) {
   const slot = el('div'), input = el('input', { id: 'word', maxLength: 18, value: word, autocomplete: 'off', spellcheck: false });
-  input.setAttribute('aria-label', 'Your name or a word');
-  const share = el('button', { type: 'button', textContent: 'Copy a link to it' });
+  input.setAttribute('aria-label', t(ui.punchLabel));
+  const value = () => plain(input.value).trim() && input.value.trim();
+  const share = el('button', { type: 'button', textContent: t(ui.copy) }), nail = el('button', { type: 'button', textContent: t(ui.hang) });
+  const note = el('p', { className: 'note', hidden: true }), hung = el('div', { className: 'hung' });
+  note.setAttribute('role', 'status');
   let wait;
   const redraw = () => slot.replaceChildren(tape(input.value || ' '));
-  input.oninput = () => { redraw(); clearTimeout(wait); wait = setTimeout(() => plain(input.value).trim() && play(input.value.trim()), 700); };
+  const list = () => hung.replaceChildren(...names().map((n) => el('button', { type: 'button', textContent: n, onclick: () => { input.value = n; redraw(); play(n); $('#sheet').scrollTo({ top: 0, behavior: 'smooth' }); } })));
+  input.oninput = () => { redraw(); clearTimeout(wait); wait = setTimeout(() => value() && play(value()), 700); };
   share.onclick = async () => {
     const url = `${location.href.split('#')[0]}#say=${encodeURIComponent(input.value.trim())}`;
-    try { await navigator.clipboard.writeText(url); share.textContent = 'Copied'; } catch { prompt('The link to your roll', url); }
-    setTimeout(() => (share.textContent = 'Copy a link to it'), 1800);
+    try { await navigator.clipboard.writeText(url); share.textContent = t(ui.copied); } catch { prompt(t(ui.linkIs), url); }
+    setTimeout(() => (share.textContent = t(ui.copy)), 1800);
   };
-  redraw();
-  const form = el('form', { onsubmit: (e) => { e.preventDefault(); clearTimeout(wait); if (plain(input.value).trim()) play(input.value.trim()); } },
-    input, slot, el('div', { className: 'go' }, el('button', { className: 'main', textContent: 'Play it' }), share));
+  nail.onclick = () => { if (!value()) return input.focus(); hang(value()); list(); note.textContent = t(ui.hung); note.hidden = false; };
+  redraw(); list();
+  const form = el('form', { onsubmit: (e) => { e.preventDefault(); clearTimeout(wait); if (value()) play(value()); } },
+    input, slot, el('div', { className: 'go' }, el('button', { className: 'main', textContent: t(ui.playIt) }), nail, share));
   return [
-    el('h2', { id: 'paper-title', textContent: 'Punch your name' }),
-    el('p', { className: 'lead', textContent: 'A hole is a one and the piano plays it. Bare paper is a zero and stays silent.' }),
-    form,
-    el('p', { className: 'tech', textContent: 'Every letter becomes the seven bits a computer keeps it as. Player pianos read holes like these long before computers did.' }),
+    el('h2', { id: 'paper-title', textContent: t(ui.punch) }), el('p', { className: 'lead', textContent: t(ui.punchLead) }), form, note,
+    el('h3', { textContent: t(ui.wall) }), para(ui.wallNote), hung,
+    el('p', { className: 'tech', textContent: t(ui.punchNote) }),
   ];
 }

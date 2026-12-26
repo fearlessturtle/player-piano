@@ -7,7 +7,11 @@ Behind its glass the machine really runs. The notes are streaks of light on a tu
 - **Every project is a paper roll.** The piano plays its title. Each letter is seven bits of ASCII, a hole is a 1 and sounds, bare paper is a 0 and stays silent.
 - **Punch your name** turns any word into a roll and makes a link to it.
 - **Play it yourself** gives the visitor the stool. A moment after the last key, the piano goes on from where it was.
-- **Click the girl** and she answers.
+- **Ask the girl.** She answers a few questions about Milena, and hands over the roll that goes with the answer.
+- **The wall.** Visitors leave their names as rolls behind the piano.
+- **Quick view.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has everything on one plain page, for somebody with two minutes.
+- **English and Turkish.** The site starts in the language of the browser.
+- There is one more roll. It is not on the list.
 
 ## Run it
 
@@ -17,7 +21,11 @@ To change things: `npm install`, then `npm run dev`. `npm run build` writes the 
 
 ## Change what it says
 
-All words, links and projects are in [`src/content.js`](src/content.js). Copy a block in `rolls` to add a project. Pictures go in `public/images/`, the CV is `public/cv.pdf`.
+All words, links and projects are in [`src/content.js`](src/content.js). Copy a block in `rolls` to add a project. Where a text has `{ en, tr }`, change both. The words on the buttons are in [`src/words.js`](src/words.js). Pictures go in `public/images/`, the CV is `public/cv.pdf`.
+
+## The visitors' wall
+
+A visitor punches a name and presses **Hang it on the wall**. That opens a filled-in issue in this repository. To hang the roll for everyone, give the issue the label `wall`; to take it down, remove the label. The site looks for new names every ten minutes.
 
 ## Controls
 
@@ -33,16 +41,19 @@ All words, links and projects are in [`src/content.js`](src/content.js). Copy a 
 
 | File | |
 |---|---|
-| `src/content.js` | Words and links |
+| `src/content.js` | Words, links and the questions |
+| `src/words.js` | The two languages, and the words on the buttons |
+| `src/quick.js`, `quick.html` | The quick view |
+| `src/visitors.js` | The names on the wall |
 | `src/music.js` | The music, and how a word becomes a roll |
 | `src/audio.js` | The sound of the piano |
 | `src/piano.js`, `src/works.js` | The piano, and the machine behind its glass |
 | `src/girl.js` | How the girl moves |
 | `src/stage.js`, `src/setting.js` | The light and the floor, and what stands around them |
-| `src/models.js`, `public/models/` | The two sculptures and how they are loaded |
+| `src/models.js`, `public/models/` | The sculptures and how they are loaded |
 | `tools/` | How the sculptures were cut, slimmed and given joints |
 | `src/main.js` | What happens when |
 
 ## Credits
 
-The girl and the piano were sculpted with [Meshy](https://www.meshy.ai). She plays the opening of Beethoven's Piano Sonata No. 14, led back into its first bar so that it never ends. The piano sound is the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), shortened and compressed. The typefaces are Grenze and Grenze Gotisch by Omnibus-Type.
+The girl, the piano and the stone angel were sculpted with [Meshy](https://www.meshy.ai). She plays the opening of Beethoven's Piano Sonata No. 14, led back into its first bar so that it never ends. The piano sound is the [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), shortened and compressed. The typefaces are Grenze and Grenze Gotisch by Omnibus-Type.

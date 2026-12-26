@@ -165,24 +165,25 @@ export function buildSetting(scene) {
   const quad = new THREE.InstancedBufferGeometry(); quad.setIndex([0, 1, 2, 0, 2, 3]);
   quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   quad.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(flames.flat()), 4)); quad.instanceCount = flames.length;
-  const fire = new THREE.Mesh(quad, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, move: { value: 1 } },
+  const fire = new THREE.Mesh(quad, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, move: { value: 1 }, lit: { value: 1 } },
     vertexShader: 'attribute vec4 at; uniform float t, move; varying vec2 p; varying float s; void main(){ p = position.xy; s = at.x * 31. + at.z * 17.; vec4 v = viewMatrix * modelMatrix * vec4(at.xyz + vec3(0., .012, 0.), 1.); v.xy += p * .085 * at.w; v.x += move * sin(t * 2.3 + s) * .002 * (p.y + 1.); v.z += .02; gl_Position = projectionMatrix * v; }',
-    fragmentShader: `uniform float t, move; varying vec2 p; varying float s; void main(){
+    fragmentShader: `uniform float t, move, lit; varying vec2 p; varying float s; void main(){
       float beat = 1. + move * (.1 * sin(t * 9. + s) + .07 * sin(t * 23. + s * 2.));
       vec2 q = vec2(p.x, p.y + .1) * vec2(1., 1. / beat); float y = (q.y + .06) / .42, w = .085 * sqrt(max(0., y)) * (1. - y) * 2.6;
       float body = smoothstep(w, w * .35, abs(q.x)) * step(0., y) * step(y, 1.);
       vec3 c = mix(vec3(1., .42, .1), vec3(1., .86, .56), smoothstep(1., .1, y)) * body * 1.5 + vec3(.1, .2, .5) * body * smoothstep(.25, 0., y);
       float d = length(p); c += vec3(1., .5, .18) * .3 * beat * pow(max(0., 1. - d), 3.);
-      gl_FragColor = vec4(c, 1.); }` }));
+      gl_FragColor = vec4(c * lit, 1.); }` }));
   fire.frustumCulled = false; fire.renderOrder = 3; group.add(fire);
   const lights = [[-1.25, 1.55, -0.2, 0.9], [1.25, 1.55, -0.2, 0.9], [-0.3, 1.62, 0.05, 0.4], [1.25, 0.32, 0.6, 0.32], [0.9, 0.12, 2.7, 1.9]].map(([x, y, z, k]) => { const l = new THREE.PointLight('#ff9d52', k, 3.4, 1.7); l.position.set(x, y, z); l.userData.k = k; group.add(l); return l; });
 
   // the letters on the plate need their typeface, which arrives a moment later
   document.fonts?.load("500 82px 'Grenze Gotisch Variable'", 'Milena').then(() => { const g = plate.image.getContext('2d'); g.fillStyle = '#0e0c10'; g.fillRect(22, 22, 468, 84); g.fillStyle = '#c9a165'; g.font = "500 82px 'Grenze Gotisch Variable', serif"; g.fillText('Milena', 256, 70); plate.needsUpdate = true; }).catch(() => {});
 
-  return { group, update(t, calm) {
+  return { group, update(t, calm, night = 0) {
+    fire.material.uniforms.lit.value = 1 - night; fire.visible = night < 0.99; candles.material.emissiveIntensity = 0.16 * (1 - night);
     fire.material.uniforms.t.value = t; fire.material.uniforms.move.value = calm ? 0 : 1;
-    lights.forEach((l, i) => { l.intensity = l.userData.k * (calm ? 1 : 1 + 0.07 * Math.sin(t * 7.3 + i * 2) + 0.05 * Math.sin(t * 17.1 + i * 5)); });
+    lights.forEach((l, i) => { l.intensity = (1 - night) * l.userData.k * (calm ? 1 : 1 + 0.07 * Math.sin(t * 7.3 + i * 2) + 0.05 * Math.sin(t * 17.1 + i * 5)); });
   } };
 }
 

@@ -79,3 +79,6 @@ export function punch(word) {
   CHORDS[0].slice(0, 6).forEach((m, s) => notes.push({ t: end + s * 0.035, d: 2.2, m, v: 0.34, h: HAND[s][0], f: HAND[s][1] }));
   return { id: 'word', word, letters, notes, length: end + 3 };
 }
+
+// ── The other side of a roll: the same holes, read from the end.
+export const turnOver = ({ notes, length }) => ({ id: 'back', length, notes: notes.map((n) => ({ ...n, t: Math.max(0, length - n.t - n.d) })).sort((a, b) => a.t - b.t) });

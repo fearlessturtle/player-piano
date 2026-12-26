@@ -79,10 +79,14 @@ export function buildStage(renderer, scene) {
   dust.frustumCulled = false;
   scene.add(dust);
 
-  const stool = buildBench(), setting = buildSetting(scene);
+  const moon = new THREE.Color('#7f9dff'), stool = buildBench(), setting = buildSetting(scene);
   scene.add(stool);
 
   return { mirror, dust, stool, key, back,
-    update(t, pixelRatio, calm) { setting.update(t, calm); dust.material.uniforms.t.value = t; dust.material.uniforms.px.value = pixelRatio; },
+    update(t, pixelRatio, calm, night = 0) {
+      // when the candles are out, only the moon and the machine are left
+      key.intensity = 46 - 26 * night; front.intensity = 17 - 14 * night; back.intensity = 30 + 34 * night; key.color.set('#cfd6ff').lerp(moon, night);
+      setting.update(t, calm, night); dust.material.uniforms.t.value = t; dust.material.uniforms.px.value = pixelRatio;
+    },
     reflections(on) { mirror.material.uniforms.on.value = on ? 1 : 0; if (!on) mirror.onBeforeRender = () => {}; } };
 }

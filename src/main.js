@@ -5,14 +5,16 @@ import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
-import { rolls, cv, lines } from './content.js';
-import { SONATA, punch } from './music.js';
+import { rolls, cv, about, lines, questions, me } from './content.js';
+import { SONATA, punch, turnOver } from './music.js';
+import { t, ui, lang, setLang } from './words.js';
 import { Piano, Transport } from './audio.js';
 import { loadModels } from './models.js';
 import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
-import { $, dress, projectSheet, cvSheet, punchSheet, runTape } from './ui.js';
+import { buildWall, visit, leave, names } from './visitors.js';
+import { $, el, dress, projectSheet, aboutSheet, cvSheet, secretSheet, punchSheet, runTape } from './ui.js';
 import { clamp, damp, lerp, smooth, v3 } from './kit.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,18 +27,21 @@ let sheet = null, captionTimer;
 function say(text, seconds = 5) {
   const c = $('#caption');
   clearTimeout(captionTimer);
-  c.textContent = text;
+  c.textContent = t(text);
   c.classList.add('on');
   captionTimer = setTimeout(() => c.classList.remove('on'), seconds * 1000);
 }
 function relabel() {
-  $('#stand').textContent = mode === 'her' ? 'Ask her to stand' : mode === 'you' ? 'Give her the seat back' : 'Let her play';
-  $('#seat').textContent = mode === 'you' ? 'Stand up' : 'Play it yourself';
+  $('#stand').textContent = t(mode === 'her' ? ui.stand : mode === 'you' ? ui.back : ui.play);
+  $('#seat').textContent = t(mode === 'you' ? ui.up : ui.seat);
+  $('#sound').textContent = t(sound.muted ? ui.off : ui.on);
   document.body.classList.toggle('seated', mode === 'you');
 }
 
 function openSheet(id, nodes, roll) {
   if (mode === 'you') leaveSeat();
+  hush(true);
+  night = id === 'back' ? 1 : 0;
   sheet = id;
   const p = $('#paper');
   $('#sheet').replaceChildren(...nodes);
@@ -53,6 +58,7 @@ function closeSheet() {
   if (!sheet) return;
   const was = sheet;
   sheet = null;
+  night = 0;
   $('#paper').classList.remove('out');
   document.body.classList.remove('reading');
   document.querySelectorAll('#rolls button').forEach((b) => b.setAttribute('aria-current', false));
@@ -64,18 +70,70 @@ function closeSheet() {
 let picks = [];
 function pick(id) {
   if (sheet === id) return closeSheet();
-  const r = rolls.find((x) => x.id === id);
-  if (!r && id !== cv.id) return;
+  if (id === 'back') return found() ? turn() : null;
+  const r = [...rolls, about, cv].find((x) => x.id === id);
+  if (!r) return;
   picks.push(id);
-  openSheet(id, r ? projectSheet(r) : cvSheet(), punch((r ?? cv).title));
+  openSheet(id, r === cv ? cvSheet() : r === about ? aboutSheet() : projectSheet(r), punch(r.title));
   history.replaceState(null, '', `#${id}`);
   $('#close').focus({ preventScroll: true });
 }
 function openPunch(word = '') {
-  openSheet('punch', punchSheet(word, { play: (w) => transport.load(punch(w), 0.5) }), word ? punch(word) : null);
+  openSheet('punch', punchSheet(word, { names, play: (w) => transport.load(punch(w), 0.5), hang: (w) => { leave(w); world?.wall.set(names()); } }), word ? punch(word) : null);
   if (matchMedia('(hover: hover)').matches) $('#word').focus({ preventScroll: true });
 }
-dress({ pick, punch: () => openPunch() });
+// the roll turned over, for those who found out how
+const found = () => { try { return localStorage.getItem('found') === 'yes'; } catch { return false; } };
+const BACK = turnOver(SONATA);
+let night = 0; // 1 when the candles are out
+function turn() {
+  try { localStorage.setItem('found', 'yes'); } catch { /* then it has to be found again */ }
+  say('', 0);
+  openSheet('back', secretSheet(BACK.notes.length), BACK);
+  write();
+  $('#close').focus({ preventScroll: true });
+}
+
+// ───────────────────────── questions for her
+let asking = false;
+const talk = $('#talk');
+function hush(quiet) {
+  if (!asking) return;
+  asking = false;
+  talk.hidden = true;
+  document.body.classList.remove('asking');
+  if (!quiet && transport.roll !== SONATA) transport.load(SONATA, 1);
+}
+function speak(text, show) {
+  const b = (label, onclick, className = '') => el('button', { textContent: t(label), onclick, className });
+  const offers = (show ?? []).map((id) => {
+    if (id === 'email') { const mail = me.links.find((l) => l.url.startsWith('mailto:')); return mail && el('a', { href: mail.url, textContent: t(ui.write), className: 'roll' }); }
+    const r = [...rolls, about, cv].find((x) => x.id === id);
+    return r && b(r.nav ?? r.title, () => pick(id), 'roll');
+  });
+  talk.firstElementChild.textContent = t(text);
+  talk.scrollTop = 0;
+  talk.lastElementChild.replaceChildren(...offers.filter(Boolean), ...questions.map((q) => b(q.ask, () => { talk.q = q; speak(q.answer, q.show); transport.load(punch(q.word), 0.7); })), b(ui.enough, () => { hush(); $('#ask').focus({ preventScroll: true }); }, 'enough'));
+}
+function ask(text = ui.askTitle) {
+  if (sheet) closeSheet();
+  if (mode === 'you') leaveSeat(true);
+  if (mode === 'her') stand(true);
+  asking = true;
+  talk.q = null;
+  say('', 0);
+  speak(text);
+  talk.hidden = false;
+  talk.scrollTop = 0;
+  document.body.classList.add('asking');
+  talk.querySelector('button').focus({ preventScroll: true });
+}
+
+function write() { dress({ pick, found: found() }); relabel(); if (sheet) document.querySelector(`#rolls [data-id="${sheet}"]`)?.setAttribute('aria-current', true); }
+write();
+$('#lang').onclick = () => { setLang(lang === 'en' ? 'tr' : 'en'); say('', 0); write(); if (asking) speak(talk.q?.answer ?? ui.askTitle, talk.q?.show); };
+$('#ask').onclick = () => ask();
+$('#punch').onclick = () => openPunch();
 $('#close').onclick = closeSheet;
 $('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
 $('#stand').onclick = () => (mode === 'her' ? stand() : sit());
@@ -83,9 +141,8 @@ $('#seat').onclick = () => (mode === 'you' ? leaveSeat(true) : takeSeat());
 $('#sound').onclick = (e) => {
   sound.mute(!sound.muted);
   e.currentTarget.setAttribute('aria-pressed', !sound.muted);
-  e.currentTarget.textContent = sound.muted ? 'Sound off' : 'Sound on';
+  relabel();
 };
-relabel();
 
 // ───────────────────────── what she does
 let scene = 0; // a new wish of the visitor cancels the old one
@@ -109,7 +166,7 @@ async function stand(quick) {
     // the hands leave the keys, and the keys go on
     world.close = !quick;
     await tween(quick ? 0.6 : 1.3, (t) => { g.lift = smooth(0, 1, t); }, id);
-    if (!quick) { say('She has stopped. It has not.', 6); world.gaze = 'hands'; await rest(2.6, id); }
+    if (!quick) { say(ui.stopped, 6); world.gaze = 'hands'; await rest(2.6, id); }
   }
   world.close = false;
   const s0 = world.stage.stool.position.z, up0 = g.up, play0 = g.play;
@@ -119,7 +176,7 @@ async function stand(quick) {
     g.z = lerp(0.64, 0.6, t);
     world.stage.stool.position.z = lerp(s0, 1.14, smooth(0.1, 0.8, t));
   }, id);
-  if (!quick) say('It was playing by itself from the start.', 7);
+  if (!quick) say(ui.itself, 7);
   await walk(1, id);
   world.gaze = 'visitor';
 }
@@ -170,6 +227,7 @@ function labels() {
 }
 function takeSeat() {
   closeSheet();
+  hush();
   if (mode === 'her' || (world && world.girl.state.up < 0.99)) stand(true);
   mode = 'you';
   relabel();
@@ -178,7 +236,7 @@ function takeSeat() {
   live = null;
   labels();
   if (world) world.piano.letters.visible = true;
-  say(matchMedia('(hover: hover)').matches ? 'It will wait when you touch it. Click the keys, or use the letters on them.' : 'It will wait when you touch a key.', 8);
+  say(matchMedia('(hover: hover)').matches ? ui.waitKeys : ui.wait, 8);
 }
 function leaveSeat(resume, quiet) {
   for (const k of [...down.keys()]) release(k);
@@ -197,7 +255,12 @@ function press(by, m, v = 0.5) {
   if (live.notes.length > 160) live.notes.shift();
   down.set(by, { m, note, voice: sound.ctx && sound.play(m, v, 0) });
   lastTouch = clock;
+  // her first three notes, twice, in any octave
+  played.push(m % 12);
+  if (played.length > KEY.length) played.shift();
+  if (mode === 'you' && played.join() === KEY.join()) { played.length = 0; setTimeout(turn, 900); }
 }
+const KEY = [8, 1, 4, 8, 1, 4], played = [];
 function release(by) {
   const h = down.get(by);
   if (!h) return;
@@ -210,11 +273,11 @@ function goOn() { // nobody has touched a key for a while, so the piano goes on 
   if (mode !== 'you' || !live || down.size || clock - lastTouch < 2.5) return;
   live = null;
   transport.load(paused.roll, 0.4, paused.at);
-  say('It goes on without you.', 5);
+  say(ui.goesOn, 5);
 }
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') return sheet ? closeSheet() : mode === 'you' ? leaveSeat(true) : null;
+  if (e.code === 'Escape') return sheet ? closeSheet() : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
   if (mode !== 'you' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { base = clamp(base + (e.code === 'ArrowLeft' ? -12 : 12), 36, 84); return labels(); }
   const o = offset(e.code);
@@ -231,9 +294,9 @@ function hear() {
   $('#hear').hidden = true;
   aloneSince = clock;
   sound.loaded.then(() => {
-    if (sheet || transport.roll !== SONATA) return;
+    if (sheet || asking || transport.roll !== SONATA) return;
     transport.load(SONATA, 0.35); // from the first note
-    if (mode === 'her') say('She will play as long as you like.', 5);
+    if (mode === 'her') say(ui.long, 5);
   });
 }
 const wake = () => { if (!heard) sound.start(); };
@@ -257,6 +320,9 @@ async function build() {
   const three = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
   const stage = buildStage(renderer, three), piano = buildPiano(three, models.piano), girl = buildGirl(three, models.girl);
   stage.stool.position.set(0, 0, SEATED);
+  const wall = buildWall(three);
+  wall.set(names());
+  document.fonts?.load("500 44px Grenze").then(() => wall.set(names()));
 
   // slower computers get fewer pixels first, then no mirror in the floor
   const tiers = [1.75, 1.25, 1, 0.8];
@@ -295,7 +361,7 @@ async function build() {
     cam.pol = damp(cam.pol, clamp(v.pol + own.pol, 0.55, 1.52), k, dt);
     cam.dist = damp(cam.dist, v.dist * fit * own.zoom, k, dt);
     cam.at.lerp(aim3.copy(v.at).setX(v.at.x + (tall && view === 'self' ? 0.14 : 0)), 1 - Math.exp(-k * dt));
-    cam.side = damp(cam.side, sheet && !tall ? Math.min(560, innerWidth * 0.46) / 2 : 0, 2.6, dt);
+    cam.side = damp(cam.side, tall ? 0 : sheet ? Math.min(560, innerWidth * 0.46) / 2 : asking ? Math.min(420, innerWidth * 0.36) / 2 : 0, 2.6, dt);
     cam.high = damp(cam.high, tall ? (sheet ? innerHeight * 0.31 : view === 'you' ? 0 : innerHeight * 0.06) : 0, 2.6, dt);
     camera.position.setFromSphericalCoords(cam.dist, cam.pol, cam.az).add(cam.at);
     camera.lookAt(cam.at);
@@ -313,8 +379,8 @@ async function build() {
   const under = (e) => {
     aim(e);
     herBox.position.set(girl.state.x, 0.75, girl.state.z); herBox.updateMatrixWorld();
-    const h = ray.intersectObjects([herBox, caseBox])[0];
-    return h ? (h.object === herBox ? 'her' : 'piano') : null;
+    const h = ray.intersectObjects([herBox, caseBox, ...wall.strips])[0];
+    return h ? (h.object === herBox ? 'her' : h.object === caseBox ? 'piano' : h.object.userData.name) : null;
   };
   const touches = new Map();
   let moved = 0, spread = 0;
@@ -345,28 +411,36 @@ async function build() {
   };
   let line = 0;
   canvas.onpointerup = canvas.onpointercancel = (e) => {
-    const t = touches.get(e.pointerId);
+    const held = touches.get(e.pointerId);
     touches.delete(e.pointerId);
     release('p' + e.pointerId);
-    if (!t || t.key || t.first || moved > 8 || e.type === 'pointercancel') return;
+    if (!held || held.key || held.first || moved > 8 || e.type === 'pointercancel') return;
     const what = under(e);
     if (mode === 'you') return;
     if (what === 'piano' && !sheet) takeSeat();
+    if (what && what !== 'her' && what !== 'piano' && !sheet) { // a visitor's roll
+      hush(true);
+      const roll = punch(what);
+      transport.load(roll, 0.5);
+      say(ui.was(what), 6);
+      if (mode === 'her') stand(true);
+      setTimeout(() => { if (transport.roll === roll) transport.load(SONATA, 0.6); }, (roll.length + 0.2) * 1000);
+    }
     if (what === 'her') {
       if (mode === 'her') return stand();
       world.gaze = 'visitor';
       const order = rolls.map((r) => r.id), n = picks.length;
       const inOrder = n > 1 && n === new Set(picks).size && picks.every((id, i) => id === order[i]);
-      const loops = transport.loops, count = loops === 1 ? 'once' : loops === 2 ? 'twice' : `${loops} times`;
-      let text = lines[line++ % lines.length];
-      if (text.includes('{loops}') && !loops) text = lines[line++ % lines.length];
-      if (inOrder) { text = 'You read them in the order they were listed. So would it.'; picks = []; }
-      say(text.replace('{loops}', count), 6);
+      const loops = transport.loops, count = t(ui.times(loops));
+      let text = t(lines[line++ % lines.length]);
+      if (text.includes('{loops}') && !loops) text = t(lines[line++ % lines.length]);
+      if (inOrder) { text = t(ui.order); picks = []; }
+      if (!sheet) ask(text.replace('{loops}', count));
     }
   };
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); own.zoom = clamp(own.zoom * Math.exp(e.deltaY * 0.0008), 0.45, 1.3); }, { passive: false });
 
-  world = { watch, renderer, three, camera, stage, piano, girl, gaze: 'hands', pointer: new THREE.Vector2(), cam };
+  world = { wall, dark: 0, watch, renderer, three, camera, stage, piano, girl, gaze: 'hands', pointer: new THREE.Vector2(), cam };
   const look = v3(), eyes = v3();
   return (dt) => {
     clock += dt;
@@ -382,7 +456,9 @@ async function build() {
     on.clear();
     if (playing && playing === transport.roll) for (const n of playing.notes) { const d = pos - n.t; if (d >= 0 && d < Math.min(n.d * 0.94, n.d - 0.03)) on.set(n.m, n.v); }
     for (const h of down.values()) on.set(h.m, 0.5);
-    piano.update(dt, clock, on, playing, pos, calm, mode === 'her' ? 0.75 : 1.25);
+    piano.update(dt, clock, on, playing, pos, calm, (mode === 'her' ? 0.75 : 1.25) + world.dark * 0.9);
+    world.dark = damp(world.dark, night, 1.1, dt);
+    wall.update(clock, calm);
 
     // where she looks
     if (world.gaze === 'visitor') { eyes.copy(camera.position); if (mode === 'you') eyes.set(0, KEY_TOP, 0.1); else eyes.x += world.pointer.x * 0.9; eyes.y += world.pointer.y * 0.4; } else if (world.gaze === 'hands') eyes.set((girl.hands[0].x + girl.hands[1].x) / 2 + Math.sin(clock * 0.4) * 0.14, KEY_TOP, 0.12); else eyes.set(-0.3, 1.0, 1.6);
@@ -390,18 +466,19 @@ async function build() {
     girl.state.look.copy(look);
     girl.update(dt, clock, piano, on, transport.roll === SONATA ? playing : null, pos, calm);
     // when nobody asks, she stands up by herself
-    if (heard && mode === 'her' && !sheet && girl.state.lift < 0.01 && girl.state.play > 0.99 && clock - aloneSince > 26) { aloneSince = 1e9; stand(); }
+    if (heard && mode === 'her' && !sheet && !asking && girl.state.lift < 0.01 && girl.state.play > 0.99 && clock - aloneSince > 26) { aloneSince = 1e9; stand(); }
     const t = sheet && $('#sheet .tape');
     if (t) { if (transport.roll?.word) runTape(t, pos); }
     place(dt);
-    stage.update(clock, ratio(), calm);
+    stage.update(clock, ratio(), calm, world.dark);
   };
 }
 
+visit().then(() => world?.wall.set(names()));
 transport.load(SONATA, 1.5);
 setInterval(() => transport.update(), 50); // the music does not wait for a slow picture
 async function light() {
-  const slow = setTimeout(() => say('The candles are being lit.', 60), 900);
+  const slow = setTimeout(() => say(ui.candles, 60), 900);
   let step;
   try { step = await build(); } catch (e) { console.warn('No 3D here, so the piano stays in the dark.', e); }
   clearTimeout(slow);
@@ -416,7 +493,7 @@ async function light() {
   }
   let before = 0;
   const loop = (now) => { const dt = Math.min(0.1, (now - before) / 1000 || 0.016); before = now; step(dt); renderer.render(three, camera); world.watch(dt); };
-  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, press, release, SONATA, say };
+  if (import.meta.env.DEV) window.lab = { step, draw: () => renderer.render(three, camera), world, transport, stand, sit, pick, takeSeat, ask, turn, press, release, SONATA, say };
   if (!(import.meta.env.DEV && location.search.includes('still'))) renderer.setAnimationLoop(loop);
 }
 const eye = v3();

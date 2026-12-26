@@ -13,6 +13,9 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
 #who h1 { font-size: clamp(38px, 4.4vw, 62px); max-width: 5em; }
 #who p { margin-top: 12px; color: var(--dim); max-width: 15.5em; }
 #links { display: flex; gap: 18px; }
+#ways { display: flex; gap: 18px; align-items: baseline; }
+#ways a, #ways button { pointer-events: auto; min-height: 32px; color: var(--dim); text-decoration-line: underline; text-decoration-color: #5b1220; text-underline-offset: 4px; }
+#ways a:hover, #ways button:hover { color: #fff6e2; }
 #links a { pointer-events: auto; color: var(--bone); text-decoration-color: var(--wine); text-underline-offset: 4px; text-decoration-thickness: 2px; }
 #links a:hover { text-decoration-color: var(--blood); }
 
@@ -36,6 +39,19 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
 #hear { position: fixed; left: 50%; bottom: max(40px, 7vh); transform: translateX(-50%); min-height: 52px; padding: 6px 28px; font-size: 24px; color: #fff6e2; background: #0a0608d9; border: 1px solid #5bb8f5; box-shadow: 0 0 26px #2f9dff55; white-space: nowrap; animation: call 2.6s ease-in-out infinite; }
 #hear[hidden], .reading #hear { display: none; }
 @keyframes call { 50% { box-shadow: 0 0 44px #2f9dffaa; } }
+
+/* ── talking to her */
+#talk { position: fixed; right: 36px; bottom: max(28px, env(safe-area-inset-bottom)); width: min(25em, 40vw); max-height: 74vh; overflow-y: auto; padding: 22px 28px 14px; background: #0a0608e0; border: 1px solid #5b1220; scrollbar-width: thin; }
+#talk[hidden] { display: none; }
+#talk p { font-size: 25px; line-height: 1.28; font-style: italic; color: #fff6e2; text-wrap: balance; margin-bottom: 14px; }
+#talk div { display: flex; flex-wrap: wrap; gap: 0 10px; }
+#talk button, #talk a { flex: 1 0 100%; min-height: 42px; display: flex; align-items: center; font-size: 19px; color: #cbbca6; text-decoration: none; }
+#talk button:hover, #talk a:hover { color: #fff6e2; }
+#talk .roll { flex: 0 0 auto; min-height: 44px; padding: 2px 18px; margin: 0 0 12px; color: #fff6e2; background: var(--wine); font-weight: 500; }
+#talk .roll:hover { background: #7a1a2d; }
+#talk .enough { color: var(--dim); border-top: 1px solid #5b122088; margin-top: 6px; }
+.asking #caption { display: none; }
+.asking #deeds { opacity: 0; visibility: hidden; }
 
 /* ── the paper */
 #paper { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 46vw); color: var(--ink); background: var(--paper); transform-origin: top; clip-path: inset(0 0 100% 0); transition: clip-path .9s cubic-bezier(.3,.1,.2,1); box-shadow: 0 0 0 1px #0006; }
@@ -73,6 +89,11 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
 #word { width: 100%; font: 500 38px/1.2 Grenze, serif; color: var(--ink); background: none; border: 0; border-bottom: 3px solid var(--wine); padding: 6px 0; border-radius: 0; margin: 20px 0 24px; }
 #word:focus { outline: none; border-color: #a02440; }
 
+#sheet .note { margin-top: 18px; padding: 12px 16px; background: #d8c79c; }
+.hung { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.hung button { min-height: 44px; padding: 2px 16px; border: 1px solid #a58d6c; font-weight: 500; color: var(--wine); }
+.hung button:hover { background: var(--wine); color: #fff4dc; }
+
 /* seated at the keys, the words step back */
 .seated #who, .seated #rolls { opacity: 0; visibility: hidden; }
 .reading #deeds, .reading #who, .reading #caption { opacity: 0; visibility: hidden; }
@@ -86,8 +107,11 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
   #deeds { right: 20px; bottom: max(14px, env(safe-area-inset-bottom)); }
   #rolls button, #deeds button { font-size: 18px; min-height: 42px; }
   #deeds #sound { font-size: 17px; }
-  #caption { bottom: 254px; width: calc(100vw - 40px); font-size: 20px; }
-  #hear { bottom: 262px; font-size: 21px; }
+  #talk { right: 12px; width: calc(100vw - 24px); bottom: 12px; max-height: 62vh; padding: 16px 20px 8px; }
+  #talk p { font-size: 21px; }
+  .asking #rolls, .asking #deeds, .asking #who { opacity: 0; visibility: hidden; }
+  #caption { bottom: 316px; width: calc(100vw - 40px); font-size: 20px; }
+  #hear { bottom: 316px; font-size: 21px; }
   #paper { top: auto; left: 0; width: 100%; height: 64%; }
   #sheet { padding: 62px 40px 40px; }
   #close { top: 8px; right: 30px; }
