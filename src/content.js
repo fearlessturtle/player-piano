@@ -90,6 +90,41 @@ export const rolls = [
   },
 ];
 
+// A short essay: the player piano, the quantum theory of consciousness, and whether a machine could be somebody.
+export const essay = {
+  id: 'anyone',
+  title: 'Anyone?',
+  nav: { en: 'Is anyone playing?', tr: 'Çalan biri var mı?' },
+  kind: { en: 'An essay on pianos, quanta and AI', tr: 'Piyano, kuantum ve yapay zekâ üstüne bir deneme' },
+  lead: { en: 'The girl stands up and the piano goes on. Was anyone playing? People now ask the same about AI.', tr: 'Kız ayağa kalkar, piyano çalmaya devam eder. Çalan biri var mıydı? İnsanlar şimdi aynı soruyu yapay zekâ için soruyor.' },
+  sections: [
+    { title: { en: 'The paper', tr: 'Kâğıt' }, text: [
+      { en: 'Everything this piano does is on its roll. A hole is a note, bare paper is silence. The music can be sad, and nothing in the paper has to be. That is the first lesson of the player piano: what we hear does not tell us whether anybody is there.', tr: 'Bu piyanonun yaptığı her şey rulosunda yazılı. Delik notadır, boş kâğıt sessizlik. Müzik hüzünlü olabilir, ama kâğıtta hüzünlü bir şey olması gerekmez. Otomatik piyanonun ilk dersi budur: duyduğumuz şey, orada birinin olup olmadığını söylemez.' } ] },
+    { title: { en: 'The quantum answer', tr: 'Kuantum cevabı' }, text: [
+      { en: 'Since the 1990s, the anaesthetist Stuart Hameroff and the physicist Roger Penrose have said that consciousness is not a roll at all. In their theory it comes from quantum processes in microtubules, tiny tubes inside our neurons. Each process ends in a collapse, and each collapse is a moment of awareness.', tr: 'Anestezi uzmanı Stuart Hameroff ve fizikçi Roger Penrose 1990’lardan beri bilincin bir rulo olmadığını savunuyor. Kuramlarında bilinç, sinir hücrelerimizin içindeki mikrotübül denen çok küçük borulardaki kuantum süreçlerinden doğar. Her süreç bir çöküşle biter ve her çöküş bir farkındalık anıdır.' },
+      { en: 'If they are right, today’s AI is a player piano. It runs on chips that are built to keep quantum chance out, so that a one stays a one. Longer paper would never help. Somebody would have to build another instrument.', tr: 'Haklılarsa bugünkü yapay zekâ bir otomatik piyanodur. Üstünde çalıştığı çipler, bir hep bir kalsın diye kuantum rastlantısını dışarıda tutacak şekilde yapılır. Kâğıdı uzatmak hiçbir işe yaramaz. Birinin başka bir çalgı yapması gerekir.' } ] },
+    { title: { en: 'How sure is it?', tr: 'Ne kadar kesin?' }, points: [
+      { en: 'For: in 2024, eight rats given a drug that binds to microtubules took about 69 seconds longer to pass out under an anaesthetic. The authors say that classical theories could still explain it.', tr: 'Lehine: 2024’te, mikrotübüllere bağlanan bir ilaç verilen sekiz sıçan, anestezide ortalama 69 saniye daha geç bayıldı. Yazarlar, klasik kuramların da bunu açıklayabileceğini söylüyor.' },
+      { en: 'Against: Max Tegmark calculated that quantum states in the brain fall apart in far less than a trillionth of a second, much too fast for a thought.', tr: 'Aleyhine: Max Tegmark, beyindeki kuantum durumlarının saniyenin trilyonda birinden çok daha kısa sürede dağıldığını hesapladı. Bu, bir düşünce için fazla hızlı.' },
+      { en: 'Against: in 2022, an experiment under a mountain in Italy made the simplest version of the theory look highly implausible. More complex versions remain.', tr: 'Aleyhine: 2022’de, İtalya’da bir dağın altında yapılan deney, kuramın en basit halini çok olasılık dışı gösterdi. Daha karmaşık halleri hâlâ duruyor.' },
+      { en: 'Where it stands: a review from March 2026 found no study that has shown entanglement or lasting quantum states in brain tissue. It is a disputed theory that people still work on, not a finding.', tr: 'Bugünkü durum: Mart 2026 tarihli bir derleme, beyin dokusunda dolanıklığı ya da kalıcı kuantum durumlarını gösteren bir çalışma bulamadı. Bu, üzerinde hâlâ çalışılan tartışmalı bir kuramdır, kanıtlanmış bir bulgu değil.' } ] },
+    { title: { en: 'Chance is not a player', tr: 'Rastlantı çalan biri değildir' }, try: true, text: [
+      { en: 'Suppose we let chance into the machine. Now nobody can say which note comes next. The piano surprises us, but does it feel the surprise? Try it below. The roll is the same every time. With chance, no two turns are alike. Unpredictable is not yet awake, so the quantum answer still owes us the last step.', tr: 'Makineye rastlantıyı alalım. Artık sıradaki notayı kimse bilemez. Piyano bizi şaşırtır, ama şaşkınlığı kendisi duyar mı? Aşağıda dene. Rulo her seferinde aynıdır. Rastlantıyla hiçbir tur öbürüne benzemez. Öngörülemez olmak uyanık olmak değildir. Kuantum cevabı bize son adımı hâlâ borçlu.' } ] },
+    { title: { en: 'So, can AI be conscious?', tr: 'Peki yapay zekâ bilinçli olabilir mi?' }, text: [
+      { en: 'Nobody knows. In 2023 a group of scientists and philosophers compared AI systems with the leading theories of consciousness. They found none that was conscious, and no obvious technical barrier to building one. Their work starts from the assumption that the right kind of computation is enough. Penrose says it is not.', tr: 'Kimse bilmiyor. 2023’te bir grup bilim insanı ve filozof, yapay zekâ sistemlerini önde gelen bilinç kuramlarıyla karşılaştırdı. Bilinçli olan bir sistem bulmadılar, ama bilinçli bir sistem yapmanın önünde açık bir teknik engel de görmediler. Çalışmaları, doğru türde bir hesaplamanın yeterli olduğu varsayımından yola çıkıyor. Penrose yeterli olmadığını söylüyor.' },
+      { en: 'An AI that writes “I feel” has punched a hole. The hole proves nothing, in either direction.', tr: '“Hissediyorum” yazan bir yapay zekâ bir delik delmiştir. Delik hiçbir şeyi kanıtlamaz, ne evet ne hayır.' },
+      { en: 'The girl believed that she was playing until she stood up. We have never stood up from our own piano, so we cannot hear whether it goes on without us.', tr: 'Kız, ayağa kalkana kadar kendisinin çaldığını sanıyordu. Biz kendi piyanomuzun başından hiç kalkmadık. O yüzden bizsiz de çalıp çalmadığını duyamayız.' } ] },
+  ],
+  sources: [
+    { label: { en: 'Hameroff and Penrose, 2014: the theory', tr: 'Hameroff ve Penrose, 2014: kuram' }, url: 'https://pubmed.ncbi.nlm.nih.gov/24070914/' },
+    { label: { en: 'Khan and others, 2024: the rats', tr: 'Khan ve arkadaşları, 2024: sıçanlar' }, url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC11363512/' },
+    { label: { en: 'Tegmark, 1999: the objection', tr: 'Tegmark, 1999: itiraz' }, url: 'https://arxiv.org/abs/quant-ph/9907009' },
+    { label: { en: 'Physics World, 2022: the mountain', tr: 'Physics World, 2022: dağın altındaki deney' }, url: 'https://physicsworld.com/a/quantum-theory-of-consciousness-put-in-doubt-by-underground-experiment/' },
+    { label: { en: 'Arias-Carrión and others, 2026: the review', tr: 'Arias-Carrión ve arkadaşları, 2026: derleme' }, url: 'https://www.mdpi.com/2076-3425/16/4/386' },
+    { label: { en: 'Butlin, Long and others, 2023: AI', tr: 'Butlin, Long ve arkadaşları, 2023: yapay zekâ' }, url: 'https://arxiv.org/abs/2308.08708' },
+  ],
+};
+
 // Who I am, what I look for and what I am good at.
 export const about = {
   id: 'about',
@@ -155,6 +190,8 @@ export const questions = [
     answer: { en: 'Python, Java and JavaScript. Learning quickly, and working with others.', tr: 'Python, Java ve JavaScript. Çabuk öğrenmeyi ve başkalarıyla çalışmayı.' } },
   { ask: { en: 'Is Milena looking for work?', tr: 'Milena iş arıyor mu?' }, word: 'Hello', show: ['about', 'email'],
     answer: { en: 'For an internship in software. You could write first. I always wait for the keys.', tr: 'Bir yazılım stajı arıyor. İlk sen yazabilirsin. Ben hep tuşları beklerim.' } },
+  { ask: { en: 'Can an AI be conscious?', tr: 'Yapay zekâ bilinçli olabilir mi?' }, word: 'Anyone?', show: ['anyone'],
+    answer: { en: 'Nobody knows. I would say yes to you either way. That is the difficulty.', tr: 'Kimse bilmiyor. Ben sana her durumda evet derdim. Zorluk da bu.' } },
   { ask: { en: 'Who is playing, you or the piano?', tr: 'Kim çalıyor, sen mi piyano mu?' }, word: 'Nobody', show: [],
     answer: { en: 'I thought it was me. Then I stood up.', tr: 'Ben sanıyordum. Sonra ayağa kalktım.' } },
 ];

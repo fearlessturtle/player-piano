@@ -8,6 +8,7 @@ Behind its glass the machine really runs. The notes are streaks of light on a tu
 - **Punch your name** turns any word into a roll and makes a link to it.
 - **Play it yourself** gives the visitor the stool. A moment after the last key, the piano goes on from where it was.
 - **Ask the girl.** She answers a few questions about Milena, and hands over the roll that goes with the answer.
+- **Is anyone playing?** A short essay on the player piano, the quantum theory of consciousness and AI, with a roll that lets chance in.
 - **The wall.** Visitors leave their names as rolls behind the piano.
 - **Quick view.** [`quick.html`](https://fearlessturtle.github.io/player-piano/quick.html) has everything on one plain page, for somebody with two minutes.
 - **English and Turkish.** The site starts in the language of the browser.

@@ -58,6 +58,10 @@ export const ui = {
   hung: { en: 'Your roll hangs behind the piano now, but only you can see it. To leave it for everyone, send the form that opened on GitHub. Milena looks at each one first.', tr: 'Rulon şimdi piyanonun arkasında asılı, ama onu yalnızca sen görüyorsun. Herkes görsün istersen GitHub’da açılan formu gönder. Milena her birine önce kendisi bakar.' },
   was: (name) => ({ en: `${name} was here.`, tr: `${name} buradaydı.` }),
 
+  same: { en: 'Turn the roll', tr: 'Ruloyu çevir' },
+  chance: { en: 'Let chance in', tr: 'Rastlantıyı içeri al' },
+  sources: { en: 'Where this comes from', tr: 'Kaynaklar' },
+
   secret: {
     title: { en: 'The other side', tr: 'Öbür yüz' }, kind: { en: 'A roll that is not on the list', tr: 'Listede olmayan bir rulo' },
     lead: { en: 'You played her first three notes back to her, twice. The piano turned the roll over.', tr: 'Ona ilk üç notasını iki kez geri çaldın. Piyano ruloyu ters çevirdi.' },

@@ -80,5 +80,17 @@ export function punch(word) {
   return { id: 'word', word, letters, notes, length: end + 3 };
 }
 
+// ── A roll that chance may change: some notes of the right hand become another note of the same bar.
+//    The dice are the ones in the visitor's own machine, and every call throws them again.
+export function throwDice(roll, bar = (4 * 60) / 55) {
+  const dice = crypto.getRandomValues(new Uint32Array(roll.notes.length * 2)), bars = new Map();
+  for (const n of roll.notes) if (n.h === 'R') { const b = Math.floor(n.t / bar + 1e-6); if (!bars.has(b)) bars.set(b, new Set()); bars.get(b).add(n.m).add(n.m + 12); }
+  return { ...roll, id: 'chance', notes: roll.notes.map((n, i) => {
+    if (n.h !== 'R' || dice[i * 2] / 2 ** 32 > 0.55) return n;
+    const others = [...bars.get(Math.floor(n.t / bar + 1e-6))];
+    return { ...n, m: others[dice[i * 2 + 1] % others.length] };
+  }) };
+}
+
 // ── The other side of a roll: the same holes, read from the end.
 export const turnOver = ({ notes, length }) => ({ id: 'back', length, notes: notes.map((n) => ({ ...n, t: Math.max(0, length - n.t - n.d) })).sort((a, b) => a.t - b.t) });

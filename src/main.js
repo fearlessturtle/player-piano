@@ -5,8 +5,8 @@ import '@fontsource/grenze/600.css';
 import '@fontsource-variable/grenze-gotisch';
 import './style.css';
 import * as THREE from 'three';
-import { rolls, cv, about, lines, questions, me } from './content.js';
-import { SONATA, punch, turnOver } from './music.js';
+import { rolls, cv, about, essay, lines, questions, me } from './content.js';
+import { SONATA, punch, turnOver, throwDice } from './music.js';
 import { t, ui, lang, setLang } from './words.js';
 import { Piano, Transport } from './audio.js';
 import { loadModels } from './models.js';
@@ -14,7 +14,7 @@ import { buildPiano, KEY_TOP } from './piano.js';
 import { buildGirl } from './girl.js';
 import { buildStage } from './stage.js';
 import { buildWall, visit, leave, names } from './visitors.js';
-import { $, el, dress, projectSheet, aboutSheet, cvSheet, secretSheet, punchSheet, runTape } from './ui.js';
+import { $, el, dress, projectSheet, aboutSheet, cvSheet, essaySheet, secretSheet, punchSheet, runTape } from './ui.js';
 import { clamp, damp, lerp, smooth, v3 } from './kit.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -45,8 +45,8 @@ function openSheet(id, nodes, roll) {
   sheet = id;
   const p = $('#paper');
   $('#sheet').replaceChildren(...nodes);
-  $('#sheet').scrollTop = 0;
   p.hidden = false;
+  $('#sheet').scrollTop = 0;
   p.offsetWidth;
   p.classList.add('out');
   document.body.classList.add('reading');
@@ -71,10 +71,10 @@ let picks = [];
 function pick(id) {
   if (sheet === id) return closeSheet();
   if (id === 'back') return found() ? turn() : null;
-  const r = [...rolls, about, cv].find((x) => x.id === id);
+  const r = [...rolls, essay, about, cv].find((x) => x.id === id);
   if (!r) return;
   picks.push(id);
-  openSheet(id, r === cv ? cvSheet() : r === about ? aboutSheet() : projectSheet(r), punch(r.title));
+  openSheet(id, r === cv ? cvSheet() : r === about ? aboutSheet() : r === essay ? essaySheet({ same: () => transport.load(SONATA, 0.4), chance: () => transport.load(throwDice(SONATA), 0.4) }) : projectSheet(r), punch(r.title));
   history.replaceState(null, '', `#${id}`);
   $('#close').focus({ preventScroll: true });
 }
@@ -108,7 +108,7 @@ function speak(text, show) {
   const b = (label, onclick, className = '') => el('button', { textContent: t(label), onclick, className });
   const offers = (show ?? []).map((id) => {
     if (id === 'email') { const mail = me.links.find((l) => l.url.startsWith('mailto:')); return mail && el('a', { href: mail.url, textContent: t(ui.write), className: 'roll' }); }
-    const r = [...rolls, about, cv].find((x) => x.id === id);
+    const r = [...rolls, essay, about, cv].find((x) => x.id === id);
     return r && b(r.nav ?? r.title, () => pick(id), 'roll');
   });
   talk.firstElementChild.textContent = t(text);
