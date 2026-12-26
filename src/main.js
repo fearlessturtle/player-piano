@@ -194,7 +194,7 @@ $('#close').onclick = closeSheet;
 $('#exit').onclick = () => { endTour(); if (mode === 'her') sit(); else transport.load(SONATA, 1); };
 $('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
 $('#stand').onclick = () => (mode === 'her' ? stand() : sit());
-$('#seat').onclick = () => (mode === 'you' ? leaveSeat(true) : takeSeat());
+$('#seat').onclick = () => (mode === 'you' ? sit() : takeSeat());
 function switchSound() {
   sound.mute(!sound.muted);
   $('#sound').setAttribute('aria-pressed', !sound.muted);
@@ -242,10 +242,10 @@ async function stand(quick) {
   await rest(7, id);
   if (mode === 'self' && !sheet && !asking && !shown) say(ui.whatIf, 9);
 }
-async function walk(to, id) {
+async function walk(to, id, pace = 3.6) {
   const g = world.girl.state, from = spot, yaw0 = g.yaw, p = v3(), d = v3();
   world.gaze = 'path';
-  await tween(Math.max(0.01, Math.abs(to - from) * 3.6), (t) => {
+  await tween(Math.max(0.01, Math.abs(to - from) * pace), (t) => {
     spot = lerp(from, to, smooth(0, 1, t));
     path.getPointAt(clamp(spot), p); path.getTangentAt(clamp(spot), d);
     g.x = p.x; g.z = p.z;
@@ -255,26 +255,27 @@ async function walk(to, id) {
 }
 async function sit() {
   endTour();
-  if (mode === 'you') leaveSeat(true, true);
+  aloneSince = 1e9; // she was asked to play, so she plays until somebody asks her to stand
+  const g = world?.girl.state, way = g?.up > 0.5 ? spot * 2.4 : 0, ready = way + 1.7; // the music waits until her hands are down
+  if (mode === 'you') leaveSeat(true, ready);
   mode = 'her';
   relabel();
-  const id = ++scene, g = world?.girl.state;
+  const id = ++scene;
   if (!g) return;
-  if (transport.roll !== SONATA) transport.load(SONATA, 5.5);
-  if (g.up > 0.5) await walk(0, id);
+  if (transport.roll !== SONATA) transport.load(SONATA, ready);
+  if (g.up > 0.5) await walk(0, id, 2.4);
   world.gaze = 'hands';
   world.close = false;
   const s0 = world.stage.stool.position.z, up0 = g.up, z0 = g.z, x0 = g.x;
   g.lift = 1;
-  await tween(1.8, (t) => {
+  await tween(1.2, (t) => {
     g.up = lerp(up0, 0, smooth(0, 0.95, t));
     g.x = lerp(x0, 0, t); g.z = lerp(z0, 0.64, t); g.yaw = turnTo(g.yaw, Math.PI, t);
     g.play = smooth(0.35, 1, t);
     world.stage.stool.position.z = lerp(s0, SEATED, smooth(0.1, 0.8, t));
   }, id);
-  await tween(0.8, (t) => { g.lift = 1 - smooth(0, 1, t); }, id);
   spot = 0;
-  aloneSince = clock;
+  await tween(0.5, (t) => { g.lift = 1 - smooth(0, 1, t); }, id);
 }
 
 // ───────────────────────── the exhibition: she plays, and then the questions come
@@ -366,13 +367,13 @@ function takeSeat() {
   if (world) world.piano.letters.visible = true;
   say(matchMedia('(hover: hover)').matches ? ui.waitKeys : ui.wait, 8);
 }
-function leaveSeat(resume, quiet) {
+function leaveSeat(resume, lead = 0.8) {
   for (const k of [...down.keys()]) release(k);
   mode = 'self';
   live = null;
   if (world) world.piano.letters.visible = false;
   relabel();
-  if (resume && !transport.roll) transport.load(paused.roll, quiet ? 5.5 : 0.8, paused.at);
+  if (resume && !transport.roll) transport.load(paused.roll, lead, paused.at);
 }
 function press(by, m, v = 0.5) {
   if (m == null || m < 21 || m > 108 || down.get(by)?.m === m) return;
@@ -406,7 +407,7 @@ function goOn() { // nobody has touched a key for a while, so the piano goes on 
 }
 
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape') return shown ? $('#exit').click() : sheet ? closeSheet() : watching ? watch(false) : asking ? hush() : mode === 'you' ? leaveSeat(true) : null;
+  if (e.code === 'Escape') return shown ? $('#exit').click() : sheet ? closeSheet() : watching ? watch(false) : asking ? hush() : mode === 'you' ? sit() : null;
   if (shown && (e.code === 'Space' || e.code === 'ArrowRight') && e.target.id !== 'exit') return onward?.();
   if (mode !== 'you' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input')) return;
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { base = clamp(base + (e.code === 'ArrowLeft' ? -12 : 12), 36, 84); return labels(); }
