@@ -223,17 +223,25 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => release(e.code));
 addEventListener('blur', () => { for (const k of [...down.keys()]) release(k); });
 
-// ───────────────────────── sound may start with the first touch
+// ───────────────────────── sound may start with the first touch, or at once where the browser allows it
 let heard = false;
-const wake = () => {
-  if (heard) return;
+function hear() {
+  if (heard || !sound.allowed) return;
   heard = true;
-  sound.start();
+  $('#hear').hidden = true;
   aloneSince = clock;
-  if (!sheet && mode === 'her') say('She will play as long as you like.', 5);
-};
-for (const e of ['pointerup', 'keydown']) addEventListener(e, wake, { capture: true });
-document.addEventListener('visibilitychange', () => { if (sound.ctx) document.hidden ? sound.ctx.suspend() : sound.ctx.resume(); });
+  sound.loaded.then(() => {
+    if (sheet || transport.roll !== SONATA) return;
+    transport.load(SONATA, 0.35); // from the first note
+    if (mode === 'her') say('She will play as long as you like.', 5);
+  });
+}
+const wake = () => { if (!heard) sound.start(); };
+sound.start();
+sound.ctx.addEventListener('statechange', hear);
+hear();
+for (const e of ['pointerdown', 'pointerup', 'click', 'keydown']) addEventListener(e, wake, { capture: true });
+document.addEventListener('visibilitychange', () => { if (sound.ctx) document.hidden ? heard && sound.ctx.suspend() : heard && sound.ctx.resume(); });
 
 // ───────────────────────── the dark
 let clock = 0, aloneSince = 0;
@@ -313,7 +321,7 @@ async function build() {
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     const m = mode === 'you' && !sheet ? keyUnder(e) : null;
-    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, key: m != null });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY, key: m != null, first: !heard });
     moved = 0; spread = 0;
     if (m != null) press('p' + e.pointerId, m);
   };
@@ -340,7 +348,7 @@ async function build() {
     const t = touches.get(e.pointerId);
     touches.delete(e.pointerId);
     release('p' + e.pointerId);
-    if (!t || t.key || moved > 8 || e.type === 'pointercancel') return;
+    if (!t || t.key || t.first || moved > 8 || e.type === 'pointercancel') return;
     const what = under(e);
     if (mode === 'you') return;
     if (what === 'piano' && !sheet) takeSeat();
@@ -391,6 +399,7 @@ async function build() {
 }
 
 transport.load(SONATA, 1.5);
+setInterval(() => transport.update(), 50); // the music does not wait for a slow picture
 async function light() {
   const slow = setTimeout(() => say('The candles are being lit.', 60), 900);
   let step;
@@ -398,6 +407,7 @@ async function light() {
   clearTimeout(slow);
   $('#caption').classList.remove('on');
   document.body.classList.add('lit');
+  $('#hear').hidden = heard;
   if (!step) return;
   const { renderer, three, camera, girl, stage } = world, g = girl.state;
   if (mode !== 'her') { // the visitor was faster than the models

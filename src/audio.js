@@ -8,9 +8,14 @@ export class Piano {
   voices = new Set();
   muted = false;
 
-  // Browsers allow sound only after a click, so this waits for one.
-  async start() {
-    if (this.ctx) return this.ctx.resume();
+  // The recordings are fetched and unpacked while the page opens, so that nothing is left to wait for.
+  // Most browsers then keep the sound back until the visitor clicks or presses a key; start() may be called again then.
+  start() {
+    if (this.ctx && this.ctx.state !== 'running') this.ctx.resume();
+    return (this.loaded ??= this.load());
+  }
+  get allowed() { return this.ctx?.state === 'running'; }
+  async load() {
     const ctx = (this.ctx = new AudioContext({ latencyHint: 'interactive' }));
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 1;
@@ -18,7 +23,7 @@ export class Piano {
     soft.threshold.value = -14; soft.ratio.value = 3;
     this.master.connect(soft).connect(ctx.destination);
     this.dry = ctx.createGain();
-    this.dry.gain.value = 1.5;
+    this.dry.gain.value = 2.1;
     this.dry.connect(this.master);
     const hall = ctx.createConvolver();
     hall.buffer = this.hall(3.4);
@@ -132,8 +137,8 @@ export class Transport {
     for (let guard = 0; guard < 200; guard++) {
       const turn = Math.floor(this.next / notes.length), n = notes[this.next % notes.length];
       const at = this.origin + turn * length + n.t;
-      if (at > now + 0.18) break;
-      if (at > now - 0.08 && name === 'audio') this.piano.play(n.m, n.v, at, n.d + 0.12);
+      if (at > now + 0.3) break;
+      if (at > now - 0.25 && name === 'audio') this.piano.play(n.m, n.v, at, n.d + 0.12);
       this.next++;
     }
     this.lastPos = this.pos;

@@ -32,6 +32,11 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
 #caption { position: fixed; left: 50%; bottom: max(40px, 7vh); transform: translateX(-50%); width: min(30em, 40vw); text-align: center; font-size: 23px; line-height: 1.3; font-style: italic; opacity: 0; transition: opacity .9s; pointer-events: none; text-wrap: balance; text-shadow: 0 0 14px #000, 0 0 4px #000; }
 #caption.on { opacity: 1; }
 
+/* the browser keeps the sound back until somebody asks for it */
+#hear { position: fixed; left: 50%; bottom: max(40px, 7vh); transform: translateX(-50%); min-height: 52px; padding: 6px 28px; font-size: 24px; color: #fff6e2; background: #0a0608d9; border: 1px solid #5bb8f5; box-shadow: 0 0 26px #2f9dff55; white-space: nowrap; animation: call 2.6s ease-in-out infinite; }
+#hear[hidden], .reading #hear { display: none; }
+@keyframes call { 50% { box-shadow: 0 0 44px #2f9dffaa; } }
+
 /* ── the paper */
 #paper { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 46vw); color: var(--ink); background: var(--paper); transform-origin: top; clip-path: inset(0 0 100% 0); transition: clip-path .9s cubic-bezier(.3,.1,.2,1); box-shadow: 0 0 0 1px #0006; }
 #paper[hidden] { display: none; }
@@ -82,12 +87,13 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
   #rolls button, #deeds button { font-size: 18px; min-height: 42px; }
   #deeds #sound { font-size: 17px; }
   #caption { bottom: 254px; width: calc(100vw - 40px); font-size: 20px; }
+  #hear { bottom: 262px; font-size: 21px; }
   #paper { top: auto; left: 0; width: 100%; height: 64%; }
   #sheet { padding: 62px 40px 40px; }
   #close { top: 8px; right: 30px; }
   #sheet .lead { font-size: 22px; }
 }
 @media (max-height: 560px) and (min-width: 600px) { #who p { display: none; } #rolls button, #deeds button { min-height: 34px; font-size: 17px; } }
-@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation: none !important; } }
 
 .flat { overflow: auto; }
