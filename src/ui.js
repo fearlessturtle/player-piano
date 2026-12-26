@@ -52,11 +52,22 @@ const words = (s) => [el('h3', { textContent: t(s.title) }), quote(s.quote), ...
 const ending = () => [el('p', { className: 'lead', textContent: t(machine.end) }), el('h3', { textContent: t(ui.sources) }), el('ul', { className: 'sources' }, ...machine.sources.map((s) => el('li', {}, link(s.url, t(s.label)))))];
 const opening = () => [...head(machine, machine.nav), el('p', { className: 'field', textContent: t(machine.field) }), para(machine.about)];
 
+// Marks the button of what plays now, and says it in words.
+export function nowPlaying(roll) {
+  const id = roll?.when ?? roll?.id, now = $('#now');
+  if (!now) return;
+  document.querySelectorAll('#sheet [data-plays]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.plays === id));
+  now.textContent = t(ui.now[id]) ?? '';
+}
 export function machineSheet({ visit, same, chance, dream, before, after, keep, keyboard }) {
-  const b = (label, onclick, className = '') => el('button', { type: 'button', textContent: t(label), onclick, className });
+  const b = (label, onclick, className = '', plays) => { const e = el('button', { type: 'button', textContent: t(label), onclick, className }); if (plays) e.dataset.plays = plays; return e; };
+  const now = el('p', { className: 'now-playing', id: 'now' });
+  now.setAttribute('role', 'status');
   return [tape(machine.title), ...opening(), ...machine.sections.flatMap((s) => [...words(s),
     s.tour && el('div', { className: 'go' }, b(ui.visit, visit, 'main')),
-    s.try && el('div', { className: 'go' }, b(ui.dream, dream, 'main'), b(ui.after, after), b(ui.before, before), b(ui.chance, chance), b(ui.same, same), b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
+    s.try && el('div', { className: 'go' }, b(ui.dream, dream, '', 'dream'), b(ui.after, after, '', 'after'), b(ui.before, before, '', 'before'), b(ui.chance, chance, '', 'chance'), b(ui.same, same, '', 'sonata')),
+    s.try && now,
+    s.try && el('div', { className: 'go' }, b(ui.keep, keep), navigator.requestMIDIAccess && b(ui.keyboard, keyboard))]),
   ...ending()].filter(Boolean);
 }
 // the same words without the piano

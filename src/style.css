@@ -135,3 +135,5 @@ h1, h2 { font-family: 'Grenze Gotisch Variable', Grenze, serif; font-weight: 420
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation: none !important; } }
 
 .flat { overflow: auto; }
+.go [aria-pressed=true] { background: var(--wine); color: #f6ead0; }
+.now-playing { min-height: 2.8em; margin: 12px 0; font-style: italic; }

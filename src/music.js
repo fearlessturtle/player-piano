@@ -86,8 +86,9 @@ export function throwDice(roll, bar = (4 * 60) / 55) {
   const dice = crypto.getRandomValues(new Uint32Array(roll.notes.length * 2)), bars = new Map();
   for (const n of roll.notes) if (n.h === 'R') { const b = Math.floor(n.t / bar + 1e-6); if (!bars.has(b)) bars.set(b, new Set()); bars.get(b).add(n.m).add(n.m + 12); }
   return { ...roll, id: 'chance', notes: roll.notes.map((n, i) => {
-    if (n.h !== 'R' || dice[i * 2] / 2 ** 32 > 0.55) return n;
-    const others = [...bars.get(Math.floor(n.t / bar + 1e-6))];
+    const b = Math.floor(n.t / bar + 1e-6); // the first bar changes completely, so that the difference is heard at once
+    if (n.h !== 'R' || (b && dice[i * 2] / 2 ** 32 > 0.55)) return n;
+    const others = [...bars.get(b)].filter((m) => b || m !== n.m);
     return { ...n, m: others[dice[i * 2 + 1] % others.length] };
   }) };
 }

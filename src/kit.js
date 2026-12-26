@@ -38,35 +38,6 @@ export class Batch {
   }
 }
 
-// The same for a figure with joints: every part belongs wholly to one bone, like a doll.
-export class Doll {
-  parts = [];
-  add(bone, g, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
-    g = paint(tidy(g), color);
-    g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
-    const n = g.attributes.position.count, idx = new Uint16Array(n * 4), w = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { idx[i * 4] = bone; w[i * 4] = 1; }
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(idx, 4));
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
-    this.parts.push(g);
-    return this;
-  }
-  // hangs from one bone and lies on another: share(y) is how much of a point belongs to the second
-  hang(first, second, share, g, color) {
-    this.add(first, g, color);
-    const { position: p, skinIndex: i, skinWeight: w } = this.parts.at(-1).attributes;
-    for (let k = 0; k < p.count; k++) { const s = share(p.getY(k)); i.setXY(k, first, second); w.setXY(k, 1 - s, s); }
-    return this;
-  }
-  mesh(material, skeleton) {
-    const m = new THREE.SkinnedMesh(mergeGeometries(this.parts), material);
-    m.bind(skeleton, new THREE.Matrix4());
-    m.frustumCulled = false;
-    m.castShadow = m.receiveShadow = true;
-    return m;
-  }
-}
-
 export function canvas(w, h, draw) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;

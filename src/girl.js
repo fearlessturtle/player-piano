@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { rim, v3, lerp, clamp, smooth, damp } from './kit.js';
+import { rim, v3, clamp, smooth, damp } from './kit.js';
 import { KEY_TOP, keyX, isBlack } from './piano.js';
 
 // The pianist: an automaton in a white lace gown and veil. She faces +z in her own space, and +x is her left.

@@ -16,7 +16,7 @@ import { buildStage } from './stage.js';
 import { buildNeurons, cells, compose } from './neurons.js';
 import { buildTubule } from './tubule.js';
 import { buildWall, visit, leave, names } from './visitors.js';
-import { $, el, dress, machineSheet, secretSheet, punchSheet, runTape } from './ui.js';
+import { $, el, dress, machineSheet, nowPlaying, secretSheet, punchSheet, runTape } from './ui.js';
 import { clamp, damp, lerp, smooth, v3 } from './kit.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -79,22 +79,28 @@ function pick(id) {
   history.replaceState(null, '', `#${id}`);
   $('#close').focus({ preventScroll: true });
 }
+function start(roll) { // a button that plays is always heard, even if the sound was off
+  if (sound.muted) switchSound();
+  sound.start();
+  roll();
+  nowPlaying(transport.roll);
+}
 const DEEDS = {
   visit: () => tour(),
-  same: () => transport.load(SONATA, 0.4),
-  chance: () => transport.load(throwDice(SONATA), 0.4),
-  dream: () => transport.load(compose(), 0.4),
-  before: () => wakeUp('before'),
-  after: () => wakeUp('after'),
+  same: () => start(() => transport.load(SONATA, 0.4)),
+  chance: () => start(() => transport.load(throwDice(SONATA), 0.4)),
+  dream: () => start(() => transport.load(compose(), 0.4)),
+  before: () => start(() => wakeUp('before')),
+  after: () => start(() => wakeUp('after')),
   keep() { // what plays now, as a file
     const roll = transport.roll ?? SONATA, url = URL.createObjectURL(new Blob([midi(roll)], { type: 'audio/midi' }));
     el('a', { href: url, download: `the-conscious-machine-${roll.id}.mid` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
+    $('#now').textContent = t(ui.saved);
   },
-  async keyboard(e) { // a real keyboard plays this piano
-    const button = e.currentTarget;
+  async keyboard() { // a real keyboard plays this piano
     const access = await navigator.requestMIDIAccess().catch(() => null), inputs = [...(access?.inputs.values() ?? [])];
-    if (!inputs.length) return (button.textContent = t(ui.noKeyboard));
+    if (!inputs.length) return void ($('#now').textContent = t(ui.noKeyboard));
     for (const i of inputs) i.onmidimessage = ({ data: [status, m, v] }) => {
       const kind = status & 0xf0;
       if (kind === 0x90 && v) { if (mode !== 'you') takeSeat(); press(`midi${m}`, m, 0.15 + (v / 127) * 0.6); } else if (kind === 0x90 || kind === 0x80) release(`midi${m}`);
@@ -105,7 +111,7 @@ const DEEDS = {
 function wakeUp(when = 'after') { // the culture plays, and then it sleeps again
   const roll = cells(when);
   transport.load(roll, 0.6);
-  setTimeout(() => { if (transport.roll === roll) { transport.load(SONATA, 1); if (!sheet) say(ui.asleep, 6); } }, (roll.length + 0.4) * 1000);
+  setTimeout(() => { if (transport.roll === roll) { transport.load(SONATA, 1); nowPlaying(SONATA); if (!sheet) say(ui.asleep, 6); } }, (roll.length + 0.4) * 1000);
 }
 function openPunch(word = '') {
   openSheet('punch', punchSheet(word, { names, play: (w) => transport.load(punch(w), 0.5), hang: (w) => { leave(w); world?.wall.set(names()); } }), word ? punch(word) : null);
@@ -169,11 +175,12 @@ $('#exit').onclick = () => { endTour(); if (mode === 'her') sit(); else transpor
 $('#sheet').onscroll = (e) => $('#paper').style.setProperty('--turn', `${-e.target.scrollTop % 27}px`);
 $('#stand').onclick = () => (mode === 'her' ? stand() : sit());
 $('#seat').onclick = () => (mode === 'you' ? leaveSeat(true) : takeSeat());
-$('#sound').onclick = (e) => {
+function switchSound() {
   sound.mute(!sound.muted);
-  e.currentTarget.setAttribute('aria-pressed', !sound.muted);
+  $('#sound').setAttribute('aria-pressed', !sound.muted);
   relabel();
-};
+}
+$('#sound').onclick = switchSound;
 
 // ───────────────────────── what she does
 let scene = 0; // a new wish of the visitor cancels the old one
@@ -237,7 +244,7 @@ async function sit() {
   if (g.up > 0.5) await walk(0, id);
   world.gaze = 'hands';
   world.close = false;
-  const s0 = world.stage.stool.position.z, up0 = g.up, lift0 = g.lift, z0 = g.z, x0 = g.x;
+  const s0 = world.stage.stool.position.z, up0 = g.up, z0 = g.z, x0 = g.x;
   g.lift = 1;
   await tween(1.8, (t) => {
     g.up = lerp(up0, 0, smooth(0, 0.95, t));

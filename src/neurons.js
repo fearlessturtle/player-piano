@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import data from './neurons.json';
 import { damp, v3 } from './kit.js';
+import { SONATA } from './music.js';
 
 // Two networks from NeuroScope (python -m neuroscope piano). Both are simulated, no living cell is in them.
 //   data.takes, data.sleep   a simulated culture that learned four bars, and its last sleep
@@ -13,12 +14,14 @@ export function cells(when) {
   return { id: 'cells', when, notes, length: data.takes[when].length * STEP + 1.6 };
 }
 
-// ── the artificial network composes. It starts where the sonata ends, and draws every note from its own guesses
+// ── the artificial network composes. It starts where the sonata ends, and draws every note from its own guesses.
+//    It dreams a while before anyone hears it: the music opens at a bar with a melody, away from the first chord.
+const AHEAD = 24, OPENING = SONATA.notes.filter((n) => n.h === 'L' && n.t < 0.01).map((n) => n.m).sort((a, b) => a - b);
 export function compose(bars = 16, freedom = 1.5, random = Math.random) {
   const { hand, bass, tune, last, weights: w } = data.composer, parts = [hand, bass, tune], heads = ['hand', 'bass', 'tune'];
   let state = w.bias.map(() => 0), before = last;
-  const music = [];
-  for (let t = 0; t < bars * BAR; t++) {
+  let music = [];
+  for (let t = 0; t < (bars + AHEAD) * BAR; t++) {
     const on = []; // the inputs that are 1: the last word of every part, and the place in the bar
     let at = 0;
     parts.forEach((p, i) => { on.push(at + before[i]); at += p.length; });
@@ -32,6 +35,11 @@ export function compose(bars = 16, freedom = 1.5, random = Math.random) {
     });
     music.push(before);
   }
+  const chordAt = (t) => { while (t > 0 && !bass[music[t][1]].length) t--; return music[t][1]; }, home = bass.findIndex((c) => c.length && String(c) === String(OPENING));
+  const starts = Array.from({ length: AHEAD - 1 }, (_, b) => (b + 1) * BAR), sings = (t) => tune[music[t][2]] > 0, away = (t) => chordAt(t) !== home;
+  const from = starts.find((t) => sings(t) && away(t)) ?? starts.find(away) ?? BAR, chord = chordAt(from);
+  music = music.slice(from, from + bars * BAR);
+  music[0] = [music[0][0], chord, music[0][2]];
   const notes = [], sung = [];
   const until = (i, t) => { let e = t + 1; while (e < music.length && [].concat(parts[i][music[e][i]]).every((m) => !m)) e++; return (e - t) * STEP; };
   music.forEach(([, b, s], t) => {
